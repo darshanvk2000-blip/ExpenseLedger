@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="appSurfaceBackground" format="color" />
+    <attr name="appCardBackground" format="color" />
+    <attr name="appCardStroke" format="color" />
+    <attr name="appTextPrimary" format="color" />
+    <attr name="appTextSecondary" format="color" />
+    <attr name="appExpenseTint" format="color" />
+    <attr name="appRevenueTint" format="color" />
+    <attr name="appChartEmpty" format="color" />
+</resources>

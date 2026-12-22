@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Default Theme: Slate Minimal -->
+    <style name="Theme.ExpenseLedger" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
+        <item name="colorSurface">@color/card_background</item>
+        <item name="android:colorBackground">@color/surface_background</item>
+        <item name="android:statusBarColor">@color/surface_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="appSurfaceBackground">@color/surface_background</item>
+        <item name="appCardBackground">@color/card_background</item>
+        <item name="appCardStroke">@color/card_stroke</item>
+        <item name="appTextPrimary">@color/text_primary</item>
+        <item name="appTextSecondary">@color/text_secondary</item>
+        <item name="appExpenseTint">@color/expense_tint</item>
+        <item name="appRevenueTint">@color/revenue_tint</item>
+        <item name="appChartEmpty">@color/chart_empty</item>
+    </style>
+
+    <!-- Ocean Blue Theme -->
+    <style name="Theme.ExpenseLedger.Ocean" parent="Theme.ExpenseLedger">
+        <item name="colorPrimary">@color/ocean_primary</item>
+        <item name="android:colorBackground">@color/ocean_surface</item>
+        <item name="android:statusBarColor">@color/ocean_surface</item>
+        <item name="appSurfaceBackground">@color/ocean_surface</item>
+        <item name="appCardStroke">@color/ocean_stroke</item>
+    </style>
+
+    <!-- Emerald Green Theme -->
+    <style name="Theme.ExpenseLedger.Emerald" parent="Theme.ExpenseLedger">
+        <item name="colorPrimary">@color/emerald_primary</item>
+        <item name="android:colorBackground">@color/emerald_surface</item>
+        <item name="android:statusBarColor">@color/emerald_surface</item>
+        <item name="appSurfaceBackground">@color/emerald_surface</item>
+        <item name="appCardStroke">@color/emerald_stroke</item>
+    </style>
+
+    <!-- Warm Amber Theme -->
+    <style name="Theme.ExpenseLedger.Amber" parent="Theme.ExpenseLedger">
+        <item name="colorPrimary">@color/amber_primary</item>
+        <item name="android:colorBackground">@color/amber_surface</item>
+        <item name="android:statusBarColor">@color/amber_surface</item>
+        <item name="appSurfaceBackground">@color/amber_surface</item>
+        <item name="appCardStroke">@color/amber_stroke</item>
+    </style>
+
+    <!-- Dark Minimal Theme -->
+    <style name="Theme.ExpenseLedger.Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/dark_primary</item>
+        <item name="colorOnPrimary">@color/dark_on_primary</item>
+        <item name="colorSurface">@color/dark_card</item>
+        <item name="android:colorBackground">@color/dark_surface</item>
+        <item name="android:statusBarColor">@color/dark_surface</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="appSurfaceBackground">@color/dark_surface</item>
+        <item name="appCardBackground">@color/dark_card</item>
+        <item name="appCardStroke">@color/dark_stroke</item>
+        <item name="appTextPrimary">@color/dark_text_primary</item>
+        <item name="appTextSecondary">@color/dark_text_secondary</item>
+        <item name="appExpenseTint">@color/dark_expense_tint</item>
+        <item name="appRevenueTint">@color/dark_revenue_tint</item>
+        <item name="appChartEmpty">@color/dark_chart_empty</item>
+    </style>
+</resources>

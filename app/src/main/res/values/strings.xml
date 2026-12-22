@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Expense Ledger</string>
+
+    <string name="nav_expenses">Expenses</string>
+    <string name="nav_revenue">Revenue</string>
+    <string name="nav_chart">Pie Chart</string>
+
+    <string name="total_expenses">Total Expenses</string>
+    <string name="total_revenue">Total Revenue</string>
+    <string name="net_balance">Net Balance</string>
+    <string name="combined_total">Combined Total</string>
+
+    <string name="add_expense">Add Expense</string>
+    <string name="add_revenue">Add Revenue</string>
+    <string name="edit_expense">Edit Expense</string>
+    <string name="edit_revenue">Edit Revenue</string>
+
+    <string name="hint_title">Title (e.g., Rent, Salary)</string>
+    <string name="hint_category">Category</string>
+    <string name="hint_amount">Amount (up to 11 digits)</string>
+    <string name="helper_amount">Supports up to 11 digits (max 99,999,999,999.99)</string>
+    <string name="hint_note">Note (optional)</string>
+
+    <string name="empty_expenses">No expenses yet.\nTap + to record an expense.</string>
+    <string name="empty_revenue">No revenue yet.\nTap + to record revenue.</string>
+    <string name="empty_chart">Add expenses or revenue to view the pie chart.</string>
+
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="confirm_delete_title">Delete Entry</string>
+    <string name="confirm_delete_message">Remove this ledger entry permanently?</string>
+
+    <string name="profile_title">Profile &amp; Appearance</string>
+    <string name="profile_subtitle">Customize your profile photo, currency, and colour theme.</string>
+    <string name="hint_profile_name">Display Name</string>
+    <string name="hint_profile_email">Email (optional)</string>
+    <string name="hint_profile_currency">Currency</string>
+    <string name="hint_profile_theme">Colour Theme</string>
+    <string name="action_choose_photo">Choose Photo</string>
+    <string name="action_remove_photo">Remove</string>
+    <string name="photo_load_error">Could not load the selected image.</string>
+</resources>
