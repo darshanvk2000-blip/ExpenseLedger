@@ -94,5 +94,28 @@ class AmountFormatterAndSummaryTest {
         assertEquals(ThemeOption.DARK, ThemeOption.fromKey("dark"))
         assertEquals(ThemeOption.OCEAN, ThemeOption.fromKey("ocean"))
         assertEquals(ThemeOption.SLATE, ThemeOption.fromKey("nonexistent"))
+
+        assertEquals(
+            com.graduation.expenseledger.config.PanelColorOption.MIDNIGHT,
+            com.graduation.expenseledger.config.PanelColorOption.fromKey("midnight")
+        )
+        assertEquals(
+            com.graduation.expenseledger.config.PanelColorOption.INDIGO_SOFT,
+            com.graduation.expenseledger.config.PanelColorOption.fromKey("unknown_panel")
+        )
+    }
+
+    @Test
+    fun parsesBundledTsvQuoteLinesCleanly() {
+        val quote = com.graduation.expenseledger.data.QuoteRepository.parseTsvQuoteLine(
+            "Believe you can and you're halfway there.\tTheodore Roosevelt"
+        )
+        assertTrue(quote != null)
+        assertEquals("Believe you can and you're halfway there.", quote?.text)
+        assertEquals("Theodore Roosevelt", quote?.author)
+        assertEquals(
+            "\"Believe you can and you're halfway there.\" — Theodore Roosevelt",
+            quote?.formattedCompact()
+        )
     }
 }

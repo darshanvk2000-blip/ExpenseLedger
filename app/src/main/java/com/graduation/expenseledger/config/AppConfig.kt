@@ -15,7 +15,7 @@ data class CurrencyOption(
 }
 
 /**
- * Available minimal colour themes.
+ * Available minimal colour themes for the main application.
  */
 enum class ThemeOption(val key: String, val displayName: String) {
     SLATE("slate", "Slate Minimal (Default)"),
@@ -32,8 +32,37 @@ enum class ThemeOption(val key: String, val displayName: String) {
 }
 
 /**
+ * Independent colour palettes for the distinct Top-Right Profile & Quote panel.
+ * Deliberately separated from [ThemeOption] so users can style this portion differently
+ * from the rest of the application.
+ */
+enum class PanelColorOption(
+    val key: String,
+    val displayName: String,
+    val bgColorHex: String,
+    val strokeColorHex: String,
+    val nameColorHex: String,
+    val quoteColorHex: String
+) {
+    INDIGO_SOFT("indigo_soft", "Indigo Soft (Default)", "#EEF2FF", "#C7D2FE", "#312E81", "#4338CA"),
+    MIDNIGHT("midnight", "Midnight Navy", "#0F172A", "#38BDF8", "#F8FAFC", "#BAE6FD"),
+    TEAL_FRESH("teal_fresh", "Teal Fresh", "#CCFBF1", "#5EEAD4", "#134E4A", "#0F766E"),
+    ROSE_BLUSH("rose_blush", "Rose Blush", "#FFE4E6", "#FDA4AF", "#881337", "#BE123C"),
+    WARM_GOLD("warm_gold", "Warm Gold", "#FEF3C7", "#FCD34D", "#78350F", "#B45309"),
+    ROYAL_PLUM("royal_plum", "Royal Plum", "#4C1D95", "#A78BFA", "#FAF5FF", "#DDD6FE"),
+    FOREST_DEEP("forest_deep", "Forest Deep", "#064E3B", "#34D399", "#ECFDF5", "#A7F3D0"),
+    CRIMSON_DARK("crimson_dark", "Crimson Dark", "#7F1D1D", "#FCA5A5", "#FEF2F2", "#FECACA");
+
+    companion object {
+        fun fromKey(key: String?): PanelColorOption {
+            return entries.firstOrNull { it.key == key } ?: INDIGO_SOFT
+        }
+    }
+}
+
+/**
  * Central configuration file for quick customization.
- * Modify currencies, themes, categories, or digit limits here without hunting through UI code.
+ * Modify currencies, themes, top-right panel colours, categories, or digit limits here.
  */
 object AppConfig {
     /** Maximum integer digits allowed per expense or revenue entry (up to 99,999,999,999). */

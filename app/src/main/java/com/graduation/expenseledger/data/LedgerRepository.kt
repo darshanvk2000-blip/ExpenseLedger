@@ -149,6 +149,12 @@ class LedgerRepository(context: Context) {
                 } else {
                     ThemeOption.SLATE.key
                 }
+                val panelIndex = it.getColumnIndex(LedgerDatabaseHelper.COL_PROFILE_PANEL_COLOR)
+                val panelColorKey = if (panelIndex >= 0) {
+                    it.getString(panelIndex)
+                } else {
+                    com.graduation.expenseledger.config.PanelColorOption.INDIGO_SOFT.key
+                }
                 val avatarIndex = it.getColumnIndex(LedgerDatabaseHelper.COL_PROFILE_AVATAR_PATH)
                 val avatarPath = if (avatarIndex >= 0) {
                     it.getString(avatarIndex)
@@ -163,6 +169,7 @@ class LedgerRepository(context: Context) {
                     currencyCode = currencyCode,
                     currencySymbol = currencySymbol,
                     themeKey = themeKey,
+                    panelColorKey = panelColorKey,
                     avatarPath = avatarPath,
                     createdAtMillis = it.getLong(it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PROFILE_CREATED_AT))
                 )
@@ -171,7 +178,7 @@ class LedgerRepository(context: Context) {
         return UserProfile()
     }
 
-    /** Persists user profile updates (name, email, currency, colour theme, and avatar path). */
+    /** Persists user profile updates (name, email, currency, themes, and avatar path). */
     fun updateProfile(profile: UserProfile): Int {
         val db = dbHelper.writableDatabase
         val currency = AppConfig.findCurrencyByCode(profile.currencyCode)
@@ -181,6 +188,10 @@ class LedgerRepository(context: Context) {
             put(LedgerDatabaseHelper.COL_PROFILE_CURRENCY_CODE, currency.code)
             put(LedgerDatabaseHelper.COL_PROFILE_CURRENCY, currency.symbol)
             put(LedgerDatabaseHelper.COL_PROFILE_THEME, ThemeOption.fromKey(profile.themeKey).key)
+            put(
+                LedgerDatabaseHelper.COL_PROFILE_PANEL_COLOR,
+                com.graduation.expenseledger.config.PanelColorOption.fromKey(profile.panelColorKey).key
+            )
             put(LedgerDatabaseHelper.COL_PROFILE_AVATAR_PATH, profile.avatarPath.trim())
         }
         return db.update(

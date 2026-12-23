@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "totalQuotes": 100000,
+  "shardCount": 100,
+  "quotesPerShard": 1000,
+  "format": "tsv.gz",
+  "compressedBytes": 3750362,
+  "sources": [
+    "asuender/motivational-quotes",
+    "jstet/quotes-500k"
+  ],
+  "generatedAtUtc": "2026-12-23T07:02:41Z"
+}

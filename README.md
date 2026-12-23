@@ -1,6 +1,6 @@
 # Expense Ledger (Android Graduation Project)
 
-A minimal, modular Android application built in **Kotlin** with **Material 3** and local **SQLite** storage for tracking expenses, tracking revenue, and comparing both visually via a pie chart.
+A minimal, modular Android application built in **Kotlin** with **Material 3** and local **SQLite** storage for tracking expenses, tracking revenue, comparing both visually via a pie chart, and greeting the user with motivational quotes.
 
 ## Core Features
 
@@ -12,37 +12,35 @@ A minimal, modular Android application built in **Kotlin** with **Material 3** a
 3. **Pie Chart Summary (Portion 3)**
    - Minimal custom Canvas `PieChartView` (zero third-party chart dependencies).
    - Displays **Total Expenses** and **Total Revenue** on the basis of **both percentage (`%`) and exact total amount**, alongside **Net Balance** and **Combined Total**.
-4. **Profile & Appearance (v1.1)**
-   - **5 Minimal Colour Themes**: Slate Minimal (Default), Ocean Blue, Emerald Green, Warm Amber, and Dark Minimal.
-   - **Local Profile Picture Picker**: Select any image from local device storage/gallery via Android's system picker (no runtime storage permissions needed), automatically center-cropped into a circle and shown in both the Profile dialog and the top toolbar.
-   - **Currency Selector**: Choose from 18 built-in world currencies (`INR ₹`, `USD $`, `EUR €`, `GBP £`, `AED`, `SAR`, `AUD`, `CAD`, `SGD`, `JPY`, `CNY`, `CHF`, `MYR`, `BDT`, `PKR`, `NPR`, `LKR`, `ZAR`)—instantly updating all ledgers and pie chart totals.
+4. **Distinct Top-Right Profile & 100,000 Motivational Quotes Panel (v1.2)**
+   - **100,000 Motivational Quotes Packaged in App Metadata & Assets**: Downloaded from public internet quote datasets (`asuender/motivational-quotes` and `jstet/quotes-500k`) via `scripts/fetch_quotes_dataset.py`, compressed into 100 fast-access GZIP shards (`assets/quotes/chunk_00.tsv.gz`..`chunk_99.tsv.gz` + `metadata.json`), registered in `AndroidManifest.xml` `<meta-data>`, and paired with live internet quote syncing into SQLite.
+   - **Visible on Every Launch**: Displays a fresh random motivational quote in the top-right corner whenever the user accesses the app; tap the quote to read the full text, cycle quotes, or fetch fresh quotes live from the internet.
+   - **Always-Visible User Name & Profile Picture**: Shows the user's display name alongside their circular profile picture in the same distinct top-right panel.
+   - **Independent Panel Colours**: Style the top-right profile/quote portion independently from the rest of the app with 8 curated palettes (`Indigo Soft`, `Midnight Navy`, `Teal Fresh`, `Rose Blush`, `Warm Gold`, `Royal Plum`, `Forest Deep`, `Crimson Dark`).
+5. **Profile, Currency & App Theme Customization (v1.1)**
+   - **5 Minimal App Colour Themes**: Slate Minimal (Default), Ocean Blue, Emerald Green, Warm Amber, and Dark Minimal.
+   - **Local Profile Picture Picker**: Pick any image from local storage/gallery without runtime permissions.
+   - **18 Built-in World Currencies**: Instantly switch currency across all ledgers and pie chart totals.
 
 ---
 
 ## Pre-Built APK
 
-- `dist/ExpenseLedger-v1.1.apk` (also copied to `dist/ExpenseLedger-latest.apk` and `app/build/outputs/apk/debug/app-debug.apk`)
+- `dist/ExpenseLedger-v1.2.apk` (Android 7.0 / API 24+)
 
-To install on an Android device (Android 7.0 / API 24+):
-1. Copy `ExpenseLedger-v1.1.apk` to your Android device.
+To install on an Android device:
+1. Download `dist/ExpenseLedger-v1.2.apk` to your Android phone.
 2. Tap the `.apk` file and allow **Install unknown apps** if prompted.
 
 ---
 
-## Quick Customization Guide
-
-- **Add/Edit Colour Themes**: Edit `app/src/main/res/values/colors.xml`, `app/src/main/res/values/themes.xml`, `ThemeOption` in `AppConfig.kt`, and `ThemeManager.kt`.
-- **Add/Edit Currencies & Categories**: Edit `SUPPORTED_CURRENCIES`, `EXPENSE_CATEGORIES`, and `REVENUE_CATEGORIES` in `app/src/main/java/com/graduation/expenseledger/config/AppConfig.kt`.
-- **Digit Limit**: Change `MAX_INTEGER_DIGITS` and `MAX_ENTRY_AMOUNT` in `AppConfig.kt`.
-- **Extend to Multi-User Profile Generation**: `LedgerDatabaseHelper` (schema v2) already stores `user_profiles` (`display_name`, `email`, `currency_code`, `currency_symbol`, `theme_key`, `avatar_path`) and links every `ledger_entries` row via `user_id`.
-
----
-
-## Building from Source
-
-Open the `ExpenseLedger` folder in **Android Studio**, or build from the terminal:
+## Building & Refreshing the 100,000 Quotes Bundle
 
 ```bash
+# Optional: re-download and re-package 100,000 quotes from the internet
+python3 scripts/fetch_quotes_dataset.py
+
+# Run unit tests and build debug APK
 ./gradlew testDebugUnitTest
 ./gradlew assembleDebug
 ```

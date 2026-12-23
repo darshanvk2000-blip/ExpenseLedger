@@ -29,16 +29,25 @@
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_delete">Delete</string>
+    <string name="action_close">Close</string>
     <string name="confirm_delete_title">Delete Entry</string>
     <string name="confirm_delete_message">Remove this ledger entry permanently?</string>
 
     <string name="profile_title">Profile &amp; Appearance</string>
-    <string name="profile_subtitle">Customize your profile photo, currency, and colour theme.</string>
+    <string name="profile_subtitle">Customize your profile photo, name, currency, app theme, and top-right panel colour.</string>
     <string name="hint_profile_name">Display Name</string>
     <string name="hint_profile_email">Email (optional)</string>
     <string name="hint_profile_currency">Currency</string>
-    <string name="hint_profile_theme">Colour Theme</string>
+    <string name="hint_profile_theme">App Colour Theme</string>
+    <string name="hint_profile_panel_color">Top-Right Panel Colour</string>
     <string name="action_choose_photo">Choose Photo</string>
     <string name="action_remove_photo">Remove</string>
     <string name="photo_load_error">Could not load the selected image.</string>
+
+    <string name="quote_dialog_title">Daily Motivation</string>
+    <string name="action_next_quote">Next Quote</string>
+    <string name="action_sync_online">Fetch Online</string>
+    <string name="quote_syncing">Downloading fresh quote from internet…</string>
+    <string name="quote_sync_failed">Offline mode: showing quote from 100,000 packaged archive.</string>
+    <string name="quote_sync_success">Downloaded fresh quotes from the internet.</string>
 </resources>

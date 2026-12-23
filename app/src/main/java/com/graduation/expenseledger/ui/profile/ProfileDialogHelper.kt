@@ -11,6 +11,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.graduation.expenseledger.R
 import com.graduation.expenseledger.config.AppConfig
 import com.graduation.expenseledger.config.CurrencyOption
+import com.graduation.expenseledger.config.PanelColorOption
 import com.graduation.expenseledger.config.ThemeOption
 import com.graduation.expenseledger.data.LedgerRepository
 import com.graduation.expenseledger.databinding.DialogProfileBinding
@@ -18,7 +19,8 @@ import com.graduation.expenseledger.util.AvatarStorage
 
 /**
  * Profile & Appearance editor supporting local profile image selection,
- * currency selection, and colour theme switching.
+ * display name, currency selection, main app colour theme, and independent
+ * top-right profile/quote panel colour customization.
  */
 object ProfileDialogHelper {
 
@@ -38,6 +40,7 @@ object ProfileDialogHelper {
         var removeAvatarRequested = false
         var selectedCurrency: CurrencyOption = AppConfig.findCurrencyByCode(currentProfile.currencyCode)
         var selectedTheme: ThemeOption = ThemeOption.fromKey(currentProfile.themeKey)
+        var selectedPanelColor: PanelColorOption = PanelColorOption.fromKey(currentProfile.panelColorKey)
 
         fun applyAvatarBitmap(bitmap: Bitmap?) {
             if (bitmap != null) {
@@ -74,7 +77,7 @@ object ProfileDialogHelper {
             selectedCurrency = AppConfig.SUPPORTED_CURRENCIES[position]
         }
 
-        // Colour Theme dropdown setup
+        // Main App Colour Theme dropdown setup
         val themes = ThemeOption.entries
         val themeLabels = themes.map { it.displayName }
         val themeAdapter = ArrayAdapter(
@@ -86,6 +89,20 @@ object ProfileDialogHelper {
         binding.actvTheme.setText(selectedTheme.displayName, false)
         binding.actvTheme.setOnItemClickListener { _, _, position, _ ->
             selectedTheme = themes[position]
+        }
+
+        // Independent Top-Right Panel Colour dropdown setup
+        val panelColors = PanelColorOption.entries
+        val panelColorLabels = panelColors.map { it.displayName }
+        val panelColorAdapter = ArrayAdapter(
+            context,
+            android.R.layout.simple_dropdown_item_1line,
+            panelColorLabels
+        )
+        binding.actvPanelColor.setAdapter(panelColorAdapter)
+        binding.actvPanelColor.setText(selectedPanelColor.displayName, false)
+        binding.actvPanelColor.setOnItemClickListener { _, _, position, _ ->
+            selectedPanelColor = panelColors[position]
         }
 
         binding.btnChoosePhoto.setOnClickListener {
@@ -139,6 +156,7 @@ object ProfileDialogHelper {
                         currencyCode = selectedCurrency.code,
                         currencySymbol = selectedCurrency.symbol,
                         themeKey = selectedTheme.key,
+                        panelColorKey = selectedPanelColor.key,
                         avatarPath = finalAvatarPath
                     )
                 )

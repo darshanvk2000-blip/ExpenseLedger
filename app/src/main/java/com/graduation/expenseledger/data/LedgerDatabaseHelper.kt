@@ -5,10 +5,11 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.graduation.expenseledger.config.AppConfig
+import com.graduation.expenseledger.config.PanelColorOption
 import com.graduation.expenseledger.config.ThemeOption
 
 /**
- * Local SQLite database storing ledger entries and user profiles.
+ * Local SQLite database storing ledger entries, user profiles, and internet-synced quotes.
  * Amounts are stored as exact decimal TEXT values so 11-digit numbers never suffer float drift.
  */
 class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
@@ -33,6 +34,7 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
                 $COL_PROFILE_CURRENCY_CODE TEXT NOT NULL DEFAULT '${AppConfig.DEFAULT_CURRENCY_CODE}',
                 $COL_PROFILE_CURRENCY TEXT NOT NULL DEFAULT '${AppConfig.DEFAULT_CURRENCY_SYMBOL}',
                 $COL_PROFILE_THEME TEXT NOT NULL DEFAULT '${ThemeOption.SLATE.key}',
+                $COL_PROFILE_PANEL_COLOR TEXT NOT NULL DEFAULT '${PanelColorOption.INDIGO_SOFT.key}',
                 $COL_PROFILE_AVATAR_PATH TEXT NOT NULL DEFAULT '',
                 $COL_PROFILE_CREATED_AT INTEGER NOT NULL
             )
@@ -59,6 +61,7 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
             "CREATE INDEX idx_ledger_user_type ON $TABLE_LEDGER_ENTRIES ($COL_USER_ID, $COL_TYPE, $COL_TIMESTAMP DESC)"
         )
 
+        createSyncedQuotesTable(db)
         seedDefaultProfile(db)
     }
 
@@ -74,6 +77,25 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
                 "ALTER TABLE $TABLE_USER_PROFILES ADD COLUMN $COL_PROFILE_AVATAR_PATH TEXT NOT NULL DEFAULT ''"
             )
         }
+        if (oldVersion < 3) {
+            db.execSQL(
+                "ALTER TABLE $TABLE_USER_PROFILES ADD COLUMN $COL_PROFILE_PANEL_COLOR TEXT NOT NULL DEFAULT '${PanelColorOption.INDIGO_SOFT.key}'"
+            )
+            createSyncedQuotesTable(db)
+        }
+    }
+
+    private fun createSyncedQuotesTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_SYNCED_QUOTES (
+                $COL_QUOTE_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                $COL_QUOTE_TEXT TEXT NOT NULL UNIQUE,
+                $COL_QUOTE_AUTHOR TEXT NOT NULL,
+                $COL_QUOTE_FETCHED_AT INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     private fun seedDefaultProfile(db: SQLiteDatabase) {
@@ -84,6 +106,7 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
             put(COL_PROFILE_CURRENCY_CODE, AppConfig.DEFAULT_CURRENCY_CODE)
             put(COL_PROFILE_CURRENCY, AppConfig.DEFAULT_CURRENCY_SYMBOL)
             put(COL_PROFILE_THEME, ThemeOption.SLATE.key)
+            put(COL_PROFILE_PANEL_COLOR, PanelColorOption.INDIGO_SOFT.key)
             put(COL_PROFILE_AVATAR_PATH, "")
             put(COL_PROFILE_CREATED_AT, System.currentTimeMillis())
         }
@@ -97,7 +120,7 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DATABASE_NAME = "expense_ledger.db"
-        const val DATABASE_VERSION = 2
+        const val DATABASE_VERSION = 3
 
         const val TABLE_USER_PROFILES = "user_profiles"
         const val COL_PROFILE_ID = "id"
@@ -106,6 +129,7 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
         const val COL_PROFILE_CURRENCY_CODE = "currency_code"
         const val COL_PROFILE_CURRENCY = "currency_symbol"
         const val COL_PROFILE_THEME = "theme_key"
+        const val COL_PROFILE_PANEL_COLOR = "panel_color_key"
         const val COL_PROFILE_AVATAR_PATH = "avatar_path"
         const val COL_PROFILE_CREATED_AT = "created_at"
 
@@ -118,5 +142,11 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
         const val COL_AMOUNT = "amount"
         const val COL_NOTE = "note"
         const val COL_TIMESTAMP = "timestamp"
+
+        const val TABLE_SYNCED_QUOTES = "synced_quotes"
+        const val COL_QUOTE_ID = "id"
+        const val COL_QUOTE_TEXT = "quote_text"
+        const val COL_QUOTE_AUTHOR = "author"
+        const val COL_QUOTE_FETCHED_AT = "fetched_at"
     }
 }
