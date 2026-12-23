@@ -94,7 +94,7 @@
                 android:paddingStart="16dp"
                 android:paddingTop="4dp"
                 android:paddingEnd="16dp"
-                android:paddingBottom="140dp" />
+                android:paddingBottom="88dp" />
 
             <TextView
                 android:id="@+id/tvEmptyState"
@@ -107,44 +107,18 @@
                 android:textColor="?attr/appTextSecondary"
                 android:textSize="14sp"
                 android:visibility="gone" />
-
-            <ProgressBar
-                android:id="@+id/pbScanningBill"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>
 
-    <!-- Bottom-right action stack: Camera bill scan icon + Add entry icon -->
-    <LinearLayout
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fabAddEntry"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="20dp"
-        android:gravity="center_horizontal"
-        android:orientation="vertical">
-
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
-            android:id="@+id/fabCameraBill"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:contentDescription="@string/action_scan_bill"
-            android:src="@drawable/ic_camera"
-            app:backgroundTint="?attr/appCardBackground"
-            app:fabSize="mini"
-            app:tint="?attr/colorPrimary" />
-
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
-            android:id="@+id/fabAddEntry"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:contentDescription="@string/add_expense"
-            android:src="@drawable/ic_add"
-            app:backgroundTint="?attr/colorPrimary"
-            app:tint="?attr/colorOnPrimary" />
-    </LinearLayout>
+        android:contentDescription="@string/add_expense"
+        android:src="@drawable/ic_add"
+        app:backgroundTint="?attr/colorPrimary"
+        app:tint="?attr/colorOnPrimary" />
 
 </FrameLayout>

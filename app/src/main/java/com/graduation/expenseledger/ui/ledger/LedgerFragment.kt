@@ -35,8 +35,7 @@ import java.util.Locale
 
 /**
  * Reusable ledger fragment serving both Expenses and Revenue.
- * Includes bottom-right system camera bill capture (both on the screen and inside the add dialog)
- * with on-device OCR auto-registration for all kinds of expenses and revenue bills.
+ * Bill camera scanning lives cleanly in the bottom-right corner inside the Add/Edit dialog.
  */
 class LedgerFragment : Fragment() {
 
@@ -51,6 +50,7 @@ class LedgerFragment : Fragment() {
     private val dateFormatter = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
 
     private var pendingCaptureTarget: BillStorage.CaptureTarget? = null
+    private var dialogScanningStartedCallback: (() -> Unit)? = null
     private var dialogCaptureCallback: ((String, ParsedBill) -> Unit)? = null
 
     private val takeBillPhotoLauncher = registerForActivityResult(
@@ -58,6 +58,9 @@ class LedgerFragment : Fragment() {
     ) { success ->
         val target = pendingCaptureTarget
         pendingCaptureTarget = null
+
+        val onScanStart = dialogScanningStartedCallback
+        dialogScanningStartedCallback = null
 
         val callback = dialogCaptureCallback
         dialogCaptureCallback = null
@@ -68,25 +71,15 @@ class LedgerFragment : Fragment() {
         }
 
         val savedPath = BillStorage.optimizeCapturedBill(target.file)
-        if (_binding != null) {
-            binding.pbScanningBill.visibility = View.VISIBLE
-        }
+        onScanStart?.invoke()
 
         BillScanner.scanBill(
             context = requireContext(),
             imageUri = target.contentUri,
             ledgerType = ledgerType
         ) { parsed ->
-            if (_binding != null) {
-                binding.pbScanningBill.visibility = View.GONE
-            }
             if (!isAdded) return@scanBill
-
-            if (callback != null) {
-                callback(savedPath, parsed)
-            } else {
-                handleDirectCameraBillCapture(savedPath, parsed)
-            }
+            callback?.invoke(savedPath, parsed)
         }
     }
 
@@ -123,7 +116,6 @@ class LedgerFragment : Fragment() {
         binding.rvEntries.layoutManager = LinearLayoutManager(requireContext())
         binding.rvEntries.adapter = adapter
 
-        binding.fabCameraBill.setOnClickListener { launchSystemCamera(forOpenDialog = null) }
         binding.fabAddEntry.setOnClickListener { showEntryDialog(null) }
 
         refreshData()
@@ -167,7 +159,10 @@ class LedgerFragment : Fragment() {
         }
     }
 
-    private fun launchSystemCamera(forOpenDialog: ((String, ParsedBill) -> Unit)?) {
+    private fun launchSystemCamera(
+        onScanStarted: () -> Unit,
+        onCaptured: (String, ParsedBill) -> Unit
+    ) {
         val target = try {
             BillStorage.createCaptureTarget(requireContext())
         } catch (_: Exception) {
@@ -176,52 +171,16 @@ class LedgerFragment : Fragment() {
         }
 
         pendingCaptureTarget = target
-        dialogCaptureCallback = forOpenDialog
+        dialogScanningStartedCallback = onScanStarted
+        dialogCaptureCallback = onCaptured
         try {
             takeBillPhotoLauncher.launch(target.contentUri)
         } catch (_: ActivityNotFoundException) {
             pendingCaptureTarget = null
+            dialogScanningStartedCallback = null
             dialogCaptureCallback = null
             target.file.delete()
             Toast.makeText(requireContext(), R.string.camera_unavailable, Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    /**
-     * When capturing directly from the bottom-right camera icon:
-     * - If OCR detected a valid total amount, registers the bill immediately as a ledger entry!
-     * - Otherwise opens the Add dialog pre-filled with the captured bill photo so the user can enter the amount.
-     */
-    private fun handleDirectCameraBillCapture(savedReceiptPath: String, parsed: ParsedBill) {
-        val detectedAmount = parsed.amount
-        val profile = repository.getActiveProfile()
-
-        if (detectedAmount != null) {
-            repository.insertEntry(
-                LedgerEntry(
-                    userId = profile.id,
-                    type = ledgerType,
-                    title = parsed.title,
-                    category = parsed.category,
-                    amount = detectedAmount,
-                    note = parsed.note,
-                    receiptPath = savedReceiptPath,
-                    timestampMillis = System.currentTimeMillis()
-                )
-            )
-            refreshData()
-            val formatted = AmountFormatter.formatAmount(detectedAmount, profile.currencySymbol)
-            Toast.makeText(
-                requireContext(),
-                "Bill registered: ${parsed.title} • $formatted",
-                Toast.LENGTH_LONG
-            ).show()
-        } else {
-            showEntryDialog(
-                existingEntry = null,
-                prefilledBill = parsed,
-                prefilledReceiptPath = savedReceiptPath
-            )
         }
     }
 
@@ -250,11 +209,7 @@ class LedgerFragment : Fragment() {
         }
     }
 
-    private fun showEntryDialog(
-        existingEntry: LedgerEntry?,
-        prefilledBill: ParsedBill? = null,
-        prefilledReceiptPath: String = ""
-    ) {
+    private fun showEntryDialog(existingEntry: LedgerEntry?) {
         val dialogBinding = DialogLedgerEntryBinding.inflate(layoutInflater)
         val isExpense = ledgerType == LedgerType.EXPENSE
         val categories = if (isExpense) AppConfig.EXPENSE_CATEGORIES else AppConfig.REVENUE_CATEGORIES
@@ -270,8 +225,8 @@ class LedgerFragment : Fragment() {
         )
 
         var selectedTimestampMillis = existingEntry?.timestampMillis ?: System.currentTimeMillis()
-        var currentReceiptPath = existingEntry?.receiptPath ?: prefilledReceiptPath
-        var newlyCapturedTempPath: String? = prefilledReceiptPath.takeIf { it.isNotBlank() }
+        var currentReceiptPath = existingEntry?.receiptPath ?: ""
+        var newlyCapturedTempPath: String? = null
 
         fun renderReceiptPreview(path: String) {
             val bmp = BillStorage.loadScaledBitmap(path, 140)
@@ -294,25 +249,31 @@ class LedgerFragment : Fragment() {
         }
 
         dialogBinding.btnDialogCamera.setOnClickListener {
-            launchSystemCamera { savedPath, parsed ->
-                newlyCapturedTempPath = savedPath
-                currentReceiptPath = savedPath
-                renderReceiptPreview(savedPath)
+            launchSystemCamera(
+                onScanStarted = {
+                    dialogBinding.pbDialogScanning.visibility = View.VISIBLE
+                },
+                onCaptured = { savedPath, parsed ->
+                    dialogBinding.pbDialogScanning.visibility = View.GONE
+                    newlyCapturedTempPath = savedPath
+                    currentReceiptPath = savedPath
+                    renderReceiptPreview(savedPath)
 
-                if (dialogBinding.etTitle.text.isNullOrBlank()) {
-                    dialogBinding.etTitle.setText(parsed.title)
+                    if (dialogBinding.etTitle.text.isNullOrBlank()) {
+                        dialogBinding.etTitle.setText(parsed.title)
+                    }
+                    if (categories.contains(parsed.category)) {
+                        dialogBinding.actvCategory.setText(parsed.category, false)
+                    }
+                    parsed.amount?.let { amt ->
+                        dialogBinding.etAmount.setText(AmountFormatter.formatInputString(amt))
+                        dialogBinding.tilAmount.error = null
+                    }
+                    if (dialogBinding.etNote.text.isNullOrBlank() && parsed.note.isNotBlank()) {
+                        dialogBinding.etNote.setText(parsed.note)
+                    }
                 }
-                if (categories.contains(parsed.category)) {
-                    dialogBinding.actvCategory.setText(parsed.category, false)
-                }
-                parsed.amount?.let { amt ->
-                    dialogBinding.etAmount.setText(AmountFormatter.formatInputString(amt))
-                    dialogBinding.tilAmount.error = null
-                }
-                if (dialogBinding.etNote.text.isNullOrBlank() && parsed.note.isNotBlank()) {
-                    dialogBinding.etNote.setText(parsed.note)
-                }
-            }
+            )
         }
 
         dialogBinding.etDate.setText(dateFormatter.format(Date(selectedTimestampMillis)))
@@ -333,28 +294,13 @@ class LedgerFragment : Fragment() {
             ).show()
         }
 
-        when {
-            existingEntry != null -> {
-                dialogBinding.etTitle.setText(existingEntry.title)
-                dialogBinding.actvCategory.setText(existingEntry.category, false)
-                dialogBinding.etAmount.setText(AmountFormatter.formatInputString(existingEntry.amount))
-                dialogBinding.etNote.setText(existingEntry.note)
-            }
-            prefilledBill != null -> {
-                dialogBinding.etTitle.setText(prefilledBill.title)
-                val cat = if (categories.contains(prefilledBill.category)) prefilledBill.category else categories.first()
-                dialogBinding.actvCategory.setText(cat, false)
-                prefilledBill.amount?.let {
-                    dialogBinding.etAmount.setText(AmountFormatter.formatInputString(it))
-                }
-                dialogBinding.etNote.setText(prefilledBill.note)
-                if (prefilledBill.amount == null) {
-                    dialogBinding.etAmount.requestFocus()
-                }
-            }
-            else -> {
-                dialogBinding.actvCategory.setText(categories.first(), false)
-            }
+        if (existingEntry != null) {
+            dialogBinding.etTitle.setText(existingEntry.title)
+            dialogBinding.actvCategory.setText(existingEntry.category, false)
+            dialogBinding.etAmount.setText(AmountFormatter.formatInputString(existingEntry.amount))
+            dialogBinding.etNote.setText(existingEntry.note)
+        } else {
+            dialogBinding.actvCategory.setText(categories.first(), false)
         }
 
         val dialogTitleRes = when {

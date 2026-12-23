@@ -7,7 +7,7 @@ A minimal, modular Android application built in **Kotlin** with **Material 3** a
 1. **Expenses & Revenue Ledgers + System Camera Bill Scanner**
    - Supports up to **11 integer digits** (`99,999,999,999.99`) using exact `BigDecimal` math.
    - Displays **Monthly** totals by default with a **Period** dropdown (**Monthly**, **Weekly**, **Yearly**, **All Time**) and date picker.
-   - Bottom-right **Camera icon** (available directly on Expenses/Revenue screens and inside the Add dialog) launches the system camera, runs offline on-device ML Kit OCR on any captured bill, auto-extracts merchant title, category, and total amount, saves the bill photo thumbnail, and registers the entry automatically.
+   - Bottom-right **Camera icon inside the Add Expense / Add Revenue dialog** launches the system camera, runs offline on-device ML Kit OCR on any captured bill, auto-fills merchant title, category, and total amount, and attaches the bill photo thumbnail.
 2. **People (Get vs Give) — Registered Contacts & One-Tap Settle**
    - Register people once (`+ Register`), tap any registered person to view their scoped balance & pie chart, and add To Give / To Receive entries directly under them without re-typing their name.
    - Keeps the active **Get vs Give Pie Chart** live alongside a clear **Net Balance** summary (`You'll receive` / `You owe` / `All settled up`).
@@ -23,7 +23,7 @@ A minimal, modular Android application built in **Kotlin** with **Material 3** a
 
 ## Pre-Built APK
 
-- `dist/ExpenseLedger-v1.6.0.apk` (Android 7.0 / API 24+)
+- `dist/ExpenseLedger-v1.6.1.apk` (Android 7.0 / API 24+)
 
 ---
 
