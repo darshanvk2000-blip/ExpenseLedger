@@ -362,6 +362,74 @@ class LedgerRepository(context: Context) {
         )
     }
 
+    /**
+     * Permanently deletes a registered person and all peer-to-peer entries recorded under them.
+     */
+    fun deleteRegisteredPerson(personId: Long, userId: Long = AppConfig.DEFAULT_USER_ID): Boolean {
+        val db = dbHelper.writableDatabase
+        db.beginTransaction()
+        return try {
+            db.delete(
+                LedgerDatabaseHelper.TABLE_PERSON_TRANSACTIONS,
+                "${LedgerDatabaseHelper.COL_PERSON_USER_ID} = ? AND ${LedgerDatabaseHelper.COL_PERSON_REF_ID} = ?",
+                arrayOf(userId.toString(), personId.toString())
+            )
+            val removed = db.delete(
+                LedgerDatabaseHelper.TABLE_PEOPLE,
+                "${LedgerDatabaseHelper.COL_PEOPLE_USER_ID} = ? AND ${LedgerDatabaseHelper.COL_PEOPLE_ID} = ?",
+                arrayOf(userId.toString(), personId.toString())
+            )
+            db.setTransactionSuccessful()
+            removed > 0
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /**
+     * Permanently deletes all user data (expenses, revenue, registered people, peer transactions)
+     * and resets the active profile back to a clean default user.
+     */
+    fun deleteAndResetUserProfile(userId: Long = AppConfig.DEFAULT_USER_ID) {
+        val db = dbHelper.writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete(
+                LedgerDatabaseHelper.TABLE_LEDGER_ENTRIES,
+                "${LedgerDatabaseHelper.COL_USER_ID} = ?",
+                arrayOf(userId.toString())
+            )
+            db.delete(
+                LedgerDatabaseHelper.TABLE_PERSON_TRANSACTIONS,
+                "${LedgerDatabaseHelper.COL_PERSON_USER_ID} = ?",
+                arrayOf(userId.toString())
+            )
+            db.delete(
+                LedgerDatabaseHelper.TABLE_PEOPLE,
+                "${LedgerDatabaseHelper.COL_PEOPLE_USER_ID} = ?",
+                arrayOf(userId.toString())
+            )
+            val resetValues = ContentValues().apply {
+                put(LedgerDatabaseHelper.COL_PROFILE_NAME, "Default User")
+                put(LedgerDatabaseHelper.COL_PROFILE_EMAIL, "")
+                put(LedgerDatabaseHelper.COL_PROFILE_CURRENCY_CODE, AppConfig.DEFAULT_CURRENCY_CODE)
+                put(LedgerDatabaseHelper.COL_PROFILE_CURRENCY, AppConfig.DEFAULT_CURRENCY_SYMBOL)
+                put(LedgerDatabaseHelper.COL_PROFILE_THEME, ThemeOption.SLATE.key)
+                put(LedgerDatabaseHelper.COL_PROFILE_PANEL_COLOR, PanelColorOption.INDIGO_SOFT.key)
+                put(LedgerDatabaseHelper.COL_PROFILE_AVATAR_PATH, "")
+            }
+            db.update(
+                LedgerDatabaseHelper.TABLE_USER_PROFILES,
+                resetValues,
+                "${LedgerDatabaseHelper.COL_PROFILE_ID} = ?",
+                arrayOf(userId.toString())
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     // --- User Profile ---
 
     fun getActiveProfile(userId: Long = AppConfig.DEFAULT_USER_ID): UserProfile {

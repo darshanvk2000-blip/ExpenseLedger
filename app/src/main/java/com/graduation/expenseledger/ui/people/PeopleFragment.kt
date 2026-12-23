@@ -1,11 +1,15 @@
 package com.graduation.expenseledger.ui.people
 
+import android.content.ClipData
 import android.os.Bundle
+import android.view.DragEvent
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.chip.Chip
@@ -23,14 +27,17 @@ import com.graduation.expenseledger.model.RegisteredPerson
 import com.graduation.expenseledger.util.AmountFormatter
 import com.graduation.expenseledger.util.MaxDigitsInputFilter
 import com.graduation.expenseledger.util.ThemeManager
+import com.graduation.expenseledger.util.TwoStepVerificationDialog
 import java.math.BigDecimal
 
 /**
  * People section:
  * 1) Register people once via "+ Register".
- * 2) Select a registered person chip to inspect their pie chart/net balance and add entries
+ * 2) Tap a registered person chip to inspect their pie chart/net balance and add entries
  *    directly under them without re-typing their name.
- * 3) Tap "Settle" on any active entry to mark it settled and update balances & pie chart live.
+ * 3) Hold any registered person's name to reveal the bottom-left delete logo and drag & drop
+ *    onto it to delete the person (protected by Two-Step Verification).
+ * 4) Tap "Settle" on any active entry to confirm and mark it settled.
  */
 class PeopleFragment : Fragment() {
 
@@ -63,6 +70,7 @@ class PeopleFragment : Fragment() {
         )
 
         setupFilterDropdown()
+        setupDeleteDropZone()
 
         adapter = PersonAdapter(
             onItemClick = { entry -> showAddOrEditEntryDialog(entry) },
@@ -104,6 +112,81 @@ class PeopleFragment : Fragment() {
         }
     }
 
+    private fun setupDeleteDropZone() {
+        binding.deleteDropZone.setOnDragListener { _, event ->
+            when (event.action) {
+                DragEvent.ACTION_DRAG_STARTED -> true
+                DragEvent.ACTION_DRAG_ENTERED -> {
+                    binding.ivDeleteDropIcon.animate()
+                        .scaleX(1.22f)
+                        .scaleY(1.22f)
+                        .setDuration(120)
+                        .start()
+                    binding.deleteDropZone.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    true
+                }
+                DragEvent.ACTION_DRAG_EXITED -> {
+                    binding.ivDeleteDropIcon.animate()
+                        .scaleX(1.0f)
+                        .scaleY(1.0f)
+                        .setDuration(120)
+                        .start()
+                    true
+                }
+                DragEvent.ACTION_DROP -> {
+                    val droppedPerson = (event.localState as? RegisteredPerson)
+                        ?: event.clipData?.takeIf { it.itemCount > 0 }
+                            ?.getItemAt(0)?.text?.toString()?.toLongOrNull()
+                            ?.let { id -> registeredPeople.firstOrNull { it.id == id } }
+
+                    hideDeleteDropZone()
+                    if (droppedPerson != null) {
+                        confirmDeleteRegisteredPerson(droppedPerson)
+                    }
+                    true
+                }
+                DragEvent.ACTION_DRAG_ENDED -> {
+                    hideDeleteDropZone()
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun showDeleteDropZone() {
+        binding.deleteDropZone.animate().cancel()
+        binding.ivDeleteDropIcon.animate().cancel()
+        binding.ivDeleteDropIcon.scaleX = 1.0f
+        binding.ivDeleteDropIcon.scaleY = 1.0f
+        binding.deleteDropZone.visibility = View.VISIBLE
+        binding.deleteDropZone.alpha = 0f
+        binding.deleteDropZone.scaleX = 0.75f
+        binding.deleteDropZone.scaleY = 0.75f
+        binding.deleteDropZone.animate()
+            .alpha(1f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(160)
+            .start()
+    }
+
+    private fun hideDeleteDropZone() {
+        if (_binding == null) return
+        binding.ivDeleteDropIcon.animate().scaleX(1f).scaleY(1f).setDuration(100).start()
+        binding.deleteDropZone.animate()
+            .alpha(0f)
+            .scaleX(0.75f)
+            .scaleY(0.75f)
+            .setDuration(140)
+            .withEndAction {
+                if (_binding != null) {
+                    binding.deleteDropZone.visibility = View.INVISIBLE
+                }
+            }
+            .start()
+    }
+
     fun refreshData() {
         if (_binding == null || !isAdded) return
 
@@ -135,7 +218,6 @@ class PeopleFragment : Fragment() {
         binding.tvToReceivePercent.text = AmountFormatter.formatPercentage(summary.toReceivePercentage)
         binding.tvToReceiveTotal.text = AmountFormatter.formatAmount(summary.totalToReceive, currency)
 
-        // Clear, actionable net balance summary
         val net = summary.netPersonBalance
         when {
             net.compareTo(BigDecimal.ZERO) > 0 -> {
@@ -197,6 +279,17 @@ class PeopleFragment : Fragment() {
                 isCheckable = true
                 isChecked = selectedPersonId == person.id
                 tag = person.id
+                setOnLongClickListener { view ->
+                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    showDeleteDropZone()
+                    val clip = ClipData.newPlainText("person_id", person.id.toString())
+                    val shadow = View.DragShadowBuilder(view)
+                    val started = ViewCompat.startDragAndDrop(view, clip, shadow, person, 0)
+                    if (!started) {
+                        hideDeleteDropZone()
+                    }
+                    started
+                }
             }
             group.addView(chip)
         }
@@ -261,7 +354,6 @@ class PeopleFragment : Fragment() {
         var chosenPerson: RegisteredPerson? = lockedPerson ?: registeredPeople.firstOrNull()
 
         if (lockedPerson != null) {
-            // Already under this registered person — hide person selector completely
             dialogBinding.tilRegisteredPerson.visibility = View.GONE
         } else {
             dialogBinding.tilRegisteredPerson.visibility = View.VISIBLE
@@ -373,6 +465,22 @@ class PeopleFragment : Fragment() {
                 refreshData()
             }
             .show()
+    }
+
+    private fun confirmDeleteRegisteredPerson(person: RegisteredPerson) {
+        val profile = repository.getActiveProfile()
+        TwoStepVerificationDialog.show(
+            context = requireContext(),
+            step1Title = getString(R.string.delete_person_title),
+            step1Message = "Permanently delete ${person.name} and all transactions recorded under them?",
+            finalConfirmLabel = getString(R.string.action_delete)
+        ) {
+            repository.deleteRegisteredPerson(person.id, profile.id)
+            if (selectedPersonId == person.id) {
+                selectedPersonId = null
+            }
+            refreshData()
+        }
     }
 
     private fun confirmDelete(entry: PersonLedgerEntry) {

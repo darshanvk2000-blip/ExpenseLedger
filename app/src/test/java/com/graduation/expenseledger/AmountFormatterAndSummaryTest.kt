@@ -254,4 +254,20 @@ class AmountFormatterAndSummaryTest {
 
         assertTrue(com.graduation.expenseledger.model.TimePeriod.ALL_TIME.contains(lastYear, now, tz))
     }
+
+    @Test
+    fun twoStepVerificationGeneratesAndValidates6DigitCodes() {
+        val code = com.graduation.expenseledger.util.TwoStepVerificationDialog.generateVerificationCode()
+        assertEquals(6, code.length)
+        assertTrue(code.all { it.isDigit() })
+        assertTrue(com.graduation.expenseledger.util.TwoStepVerificationDialog.isCodeValid(code, code))
+        assertTrue(
+            com.graduation.expenseledger.util.TwoStepVerificationDialog.isCodeValid(
+                code,
+                "${code.substring(0, 3)} ${code.substring(3)}"
+            )
+        )
+        assertFalse(com.graduation.expenseledger.util.TwoStepVerificationDialog.isCodeValid(code, "000000"))
+        assertFalse(com.graduation.expenseledger.util.TwoStepVerificationDialog.isCodeValid(code, "123"))
+    }
 }

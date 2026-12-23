@@ -49,10 +49,16 @@
 
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_continue">Continue</string>
     <string name="action_delete">Delete</string>
+    <string name="action_delete_user">Delete User</string>
+    <string name="delete_person_title">Delete Person</string>
     <string name="confirm_delete_title">Delete Entry</string>
     <string name="confirm_delete_message">Remove this entry permanently?</string>
     <string name="confirm_settle_title">Settle Entry</string>
+    <string name="two_step_prompt">Enter the 6-digit verification code below to confirm:</string>
+    <string name="hint_verification_code">6-digit code</string>
+    <string name="error_invalid_code">Incorrect verification code</string>
 
     <string name="profile_title">Profile</string>
     <string name="hint_profile_name">Display Name</string>

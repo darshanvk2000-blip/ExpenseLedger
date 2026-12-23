@@ -10,7 +10,7 @@ A minimal, modular Android application built in **Kotlin** with **Material 3** a
 2. **People (Get vs Give) — Registered Contacts & One-Tap Settle**
    - Register people once (`+ Register`), tap any registered person to view their scoped balance & pie chart, and add To Give / To Receive entries directly under them without re-typing their name.
    - Keeps the active **Get vs Give Pie Chart** live alongside a clear **Net Balance** summary (`You'll receive` / `You owe` / `All settled up`).
-   - One-tap **Settle** button on every active People entry immediately marks it settled and updates balances and the pie chart.
+   - One-tap compact **Settle** button (with confirmation prompt) on every active People entry, plus **Hold & Drag-to-Delete** (long-press any registered person's name to reveal the bottom-left delete logo and drop to delete) and **Delete User** in Profile—both protected by **Two-Step Verification** (warning + 6-digit security code).
 3. **Analytics & Monthly Cashflow Diagnostics**
    - **Expenses vs Revenue** overview pie chart + percentage, exact total amount, Net Balance, and Combined Total.
    - **Monthly Cashflow** grouped bar chart (last 6 months of Revenue vs Expenses) highlighting overspent/deficit months in red, paired with automated diagnostic insights (**Deficit / Burn Rate**, **Biggest Expense Drain Category**, and **Worst Overspent Month**) so users immediately spot what went wrong.
@@ -22,7 +22,7 @@ A minimal, modular Android application built in **Kotlin** with **Material 3** a
 
 ## Pre-Built APK
 
-- `dist/ExpenseLedger-v1.4.1.apk` (Android 7.0 / API 24+)
+- `dist/ExpenseLedger-v1.5.0.apk` (Android 7.0 / API 24+)
 
 ---
 

@@ -150,5 +150,16 @@
                 android:inputType="none" />
         </com.google.android.material.textfield.TextInputLayout>
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDeleteUser"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginTop="12dp"
+            android:text="@string/action_delete_user"
+            android:textColor="@color/expense_accent"
+            android:textSize="12sp" />
+
     </LinearLayout>
 </ScrollView>

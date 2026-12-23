@@ -127,7 +127,7 @@ object ProfileDialogHelper {
             applyAvatarBitmap(null)
         }
 
-        MaterialAlertDialogBuilder(context)
+        val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.profile_title)
             .setView(binding.root)
             .setNegativeButton(R.string.action_cancel, null)
@@ -163,6 +163,22 @@ object ProfileDialogHelper {
                 )
                 onProfileUpdated(themeChanged)
             }
-            .show()
+            .create()
+
+        binding.btnDeleteUser.setOnClickListener {
+            com.graduation.expenseledger.util.TwoStepVerificationDialog.show(
+                context = context,
+                step1Title = context.getString(R.string.action_delete_user),
+                step1Message = "Delete user \"${currentProfile.displayName}\" and permanently erase all Expenses, Revenue, and People records?",
+                finalConfirmLabel = context.getString(R.string.action_delete)
+            ) {
+                AvatarStorage.deleteAvatar(currentProfile.avatarPath)
+                repository.deleteAndResetUserProfile(currentProfile.id)
+                dialog.dismiss()
+                onProfileUpdated(true)
+            }
+        }
+
+        dialog.show()
     }
 }
