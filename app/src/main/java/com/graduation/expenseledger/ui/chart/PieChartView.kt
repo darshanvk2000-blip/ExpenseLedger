@@ -65,6 +65,12 @@ class PieChartView @JvmOverloads constructor(
         isFakeBoldText = true
     }
 
+    fun setSliceColors(firstSliceColor: Int, secondSliceColor: Int) {
+        expensePaint.color = firstSliceColor
+        revenuePaint.color = secondSliceColor
+        invalidate()
+    }
+
     fun setData(expensePercent: Double, revenuePercent: Double, hasData: Boolean) {
         this.expensePercent = expensePercent.coerceIn(0.0, 100.0)
         this.revenuePercent = revenuePercent.coerceIn(0.0, 100.0)

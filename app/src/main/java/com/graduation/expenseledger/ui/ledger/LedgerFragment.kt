@@ -1,5 +1,6 @@
 package com.graduation.expenseledger.ui.ledger
 
+import android.app.DatePickerDialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -16,12 +17,19 @@ import com.graduation.expenseledger.databinding.DialogLedgerEntryBinding
 import com.graduation.expenseledger.databinding.FragmentLedgerBinding
 import com.graduation.expenseledger.model.LedgerEntry
 import com.graduation.expenseledger.model.LedgerType
+import com.graduation.expenseledger.model.TimePeriod
 import com.graduation.expenseledger.util.AmountFormatter
 import com.graduation.expenseledger.util.MaxDigitsInputFilter
+import java.math.BigDecimal
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 /**
- * Reusable ledger fragment serving both Portion 1 (Expenses) and Portion 2 (Revenue).
- * Supports entries up to 11 integer digits (+ 2 decimal places) with exact BigDecimal arithmetic.
+ * Reusable ledger fragment serving both Expenses and Revenue.
+ * Defaults to displaying Monthly totals and lets users filter display by Monthly, Weekly,
+ * Yearly, or All Time via the dropdown. Supports up to 11 integer digits (+ 2 decimals).
  */
 class LedgerFragment : Fragment() {
 
@@ -32,10 +40,16 @@ class LedgerFragment : Fragment() {
     private lateinit var repository: LedgerRepository
     private lateinit var adapter: LedgerAdapter
 
+    private var selectedPeriod: TimePeriod = TimePeriod.MONTHLY
+    private val dateFormatter = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val rawType = arguments?.getString(ARG_LEDGER_TYPE) ?: LedgerType.EXPENSE.dbValue
         ledgerType = LedgerType.fromDbValue(rawType)
+        savedInstanceState?.getString(STATE_SELECTED_PERIOD)?.let { name ->
+            selectedPeriod = TimePeriod.entries.firstOrNull { it.name == name } ?: TimePeriod.MONTHLY
+        }
     }
 
     override fun onCreateView(
@@ -52,6 +66,7 @@ class LedgerFragment : Fragment() {
         repository = LedgerRepository(requireContext())
 
         configureStaticStyle()
+        setupPeriodFilter()
 
         adapter = LedgerAdapter(
             onItemClick = { entry -> showEntryDialog(entry) },
@@ -70,14 +85,13 @@ class LedgerFragment : Fragment() {
         refreshData()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_SELECTED_PERIOD, selectedPeriod.name)
+    }
+
     private fun configureStaticStyle() {
         val isExpense = ledgerType == LedgerType.EXPENSE
-        binding.tvTotalLabel.setText(
-            if (isExpense) R.string.total_expenses else R.string.total_revenue
-        )
-        binding.tvEmptyState.setText(
-            if (isExpense) R.string.empty_expenses else R.string.empty_revenue
-        )
         binding.fabAddEntry.contentDescription = getString(
             if (isExpense) R.string.add_expense else R.string.add_revenue
         )
@@ -88,20 +102,51 @@ class LedgerFragment : Fragment() {
         binding.tvTotalAmount.setTextColor(accentColor)
     }
 
+    private fun setupPeriodFilter() {
+        val periods = TimePeriod.entries
+        val labels = periods.map { it.displayLabel }
+        val periodAdapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_dropdown_item_1line,
+            labels
+        )
+        binding.actvPeriodFilter.setAdapter(periodAdapter)
+        binding.actvPeriodFilter.setText(selectedPeriod.displayLabel, false)
+        binding.actvPeriodFilter.setOnItemClickListener { _, _, position, _ ->
+            selectedPeriod = periods[position]
+            refreshData()
+        }
+    }
+
     fun refreshData() {
         if (_binding == null || !isAdded) return
 
         val profile = repository.getActiveProfile()
-        val entries = repository.getEntries(ledgerType, profile.id)
-        val total = repository.getTotalForType(ledgerType, profile.id)
+        val filteredEntries = repository.getEntriesForPeriod(ledgerType, selectedPeriod, profile.id)
+        val filteredTotal = filteredEntries.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.amount) }
 
-        binding.tvTotalAmount.text = AmountFormatter.formatAmount(total, profile.currencySymbol)
-        val countLabel = if (entries.size == 1) "1 entry" else "${entries.size} entries"
-        binding.tvEntryMeta.text = "$countLabel • Up to ${AppConfig.MAX_INTEGER_DIGITS} digits supported"
+        val typeName = if (ledgerType == LedgerType.EXPENSE) "Expenses" else "Revenue"
+        binding.tvTotalLabel.text = "${selectedPeriod.displayLabel} $typeName"
+        binding.tvTotalAmount.text = AmountFormatter.formatAmount(filteredTotal, profile.currencySymbol)
 
-        adapter.submitData(entries, profile.currencySymbol)
-        binding.tvEmptyState.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
-        binding.rvEntries.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
+        val countLabel = if (filteredEntries.size == 1) "1 entry" else "${filteredEntries.size} entries"
+        binding.tvEntryMeta.text =
+            "$countLabel • ${selectedPeriod.displayLabel} view • Up to ${AppConfig.MAX_INTEGER_DIGITS} digits"
+
+        adapter.submitData(filteredEntries, profile.currencySymbol)
+
+        if (filteredEntries.isEmpty()) {
+            binding.tvEmptyState.visibility = View.VISIBLE
+            binding.rvEntries.visibility = View.GONE
+            binding.tvEmptyState.text = if (selectedPeriod == TimePeriod.ALL_TIME) {
+                getString(if (ledgerType == LedgerType.EXPENSE) R.string.empty_expenses else R.string.empty_revenue)
+            } else {
+                "No ${typeName.lowercase(Locale.getDefault())} recorded for ${selectedPeriod.displayLabel.lowercase(Locale.getDefault())} view.\nTap + to add one."
+            }
+        } else {
+            binding.tvEmptyState.visibility = View.GONE
+            binding.rvEntries.visibility = View.VISIBLE
+        }
     }
 
     private fun showEntryDialog(existingEntry: LedgerEntry?) {
@@ -118,6 +163,25 @@ class LedgerFragment : Fragment() {
         dialogBinding.etAmount.filters = arrayOf(
             MaxDigitsInputFilter(AppConfig.MAX_INTEGER_DIGITS, AppConfig.MAX_DECIMAL_DIGITS)
         )
+
+        var selectedTimestampMillis = existingEntry?.timestampMillis ?: System.currentTimeMillis()
+        dialogBinding.etDate.setText(dateFormatter.format(Date(selectedTimestampMillis)))
+        dialogBinding.etDate.setOnClickListener {
+            val cal = Calendar.getInstance().apply { timeInMillis = selectedTimestampMillis }
+            DatePickerDialog(
+                requireContext(),
+                { _, year, month, dayOfMonth ->
+                    cal.set(Calendar.YEAR, year)
+                    cal.set(Calendar.MONTH, month)
+                    cal.set(Calendar.DAY_OF_MONTH, dayOfMonth)
+                    selectedTimestampMillis = cal.timeInMillis
+                    dialogBinding.etDate.setText(dateFormatter.format(Date(selectedTimestampMillis)))
+                },
+                cal.get(Calendar.YEAR),
+                cal.get(Calendar.MONTH),
+                cal.get(Calendar.DAY_OF_MONTH)
+            ).show()
+        }
 
         if (existingEntry != null) {
             dialogBinding.etTitle.setText(existingEntry.title)
@@ -180,7 +244,8 @@ class LedgerFragment : Fragment() {
                             title = title,
                             category = category,
                             amount = amount,
-                            note = note
+                            note = note,
+                            timestampMillis = selectedTimestampMillis
                         )
                     )
                 } else {
@@ -189,7 +254,8 @@ class LedgerFragment : Fragment() {
                             title = title,
                             category = category,
                             amount = amount,
-                            note = note
+                            note = note,
+                            timestampMillis = selectedTimestampMillis
                         )
                     )
                 }
@@ -221,6 +287,7 @@ class LedgerFragment : Fragment() {
 
     companion object {
         private const val ARG_LEDGER_TYPE = "arg_ledger_type"
+        private const val STATE_SELECTED_PERIOD = "state_selected_period"
 
         fun newInstance(type: LedgerType): LedgerFragment {
             return LedgerFragment().apply {

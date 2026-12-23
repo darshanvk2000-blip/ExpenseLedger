@@ -84,6 +84,15 @@ class SummaryFragment : Fragment() {
         binding.tvNetBalance.setTextColor(balanceColor)
 
         binding.tvCombinedTotal.text = AmountFormatter.formatAmount(summary.grandTotal, currency)
+
+        val growthPoints = repository.getGrowthSeries(profile.id)
+        binding.growthGraphView.setData(growthPoints, currency)
+        val totalEntries = summary.expenseCount + summary.revenueCount
+        binding.tvGrowthSummary.text = if (totalEntries == 0) {
+            "0 entries plotted"
+        } else {
+            "$totalEntries cumulative steps • X: ${AmountFormatter.formatAmount(summary.totalExpenses, currency)} • Y: ${AmountFormatter.formatAmount(summary.totalRevenue, currency)}"
+        }
     }
 
     private fun formatEntryCount(count: Int): String {

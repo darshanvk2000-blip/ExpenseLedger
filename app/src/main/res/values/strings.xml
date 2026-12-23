@@ -4,12 +4,21 @@
 
     <string name="nav_expenses">Expenses</string>
     <string name="nav_revenue">Revenue</string>
-    <string name="nav_chart">Pie Chart</string>
+    <string name="nav_people">People</string>
+    <string name="nav_analytics">Analytics</string>
 
     <string name="total_expenses">Total Expenses</string>
     <string name="total_revenue">Total Revenue</string>
     <string name="net_balance">Net Balance</string>
     <string name="combined_total">Combined Total</string>
+
+    <string name="analytics_overview_title">Expenses vs Revenue Overview</string>
+    <string name="growth_graph_title">Revenue vs Expenses Growth</string>
+    <string name="growth_graph_subtitle">X-axis: Total Expenses • Y-axis: Total Revenue (grows with entries)</string>
+
+    <string name="hint_period_filter">Period</string>
+    <string name="hint_filter">Filter</string>
+    <string name="hint_date">Date</string>
 
     <string name="add_expense">Add Expense</string>
     <string name="add_revenue">Add Revenue</string>
@@ -24,7 +33,17 @@
 
     <string name="empty_expenses">No expenses yet.\nTap + to record an expense.</string>
     <string name="empty_revenue">No revenue yet.\nTap + to record revenue.</string>
-    <string name="empty_chart">Add expenses or revenue to view the pie chart.</string>
+    <string name="empty_chart">Add expenses or revenue to view analytics.</string>
+
+    <string name="people_chart_title">People Balances (To Give vs To Receive)</string>
+    <string name="people_list_title">People List</string>
+    <string name="label_to_give">To Give</string>
+    <string name="label_to_receive">To Receive</string>
+    <string name="add_person">Add Person</string>
+    <string name="edit_person">Edit Person</string>
+    <string name="hint_person_name">Person Name</string>
+    <string name="hint_person_direction">Type</string>
+    <string name="empty_people">No people added yet.\nTap + to record money to give or receive.</string>
 
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>

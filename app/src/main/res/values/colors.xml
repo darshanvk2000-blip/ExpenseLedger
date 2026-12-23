@@ -44,5 +44,10 @@
     <color name="revenue_accent">#059669</color>
     <color name="revenue_tint">#ECFDF5</color>
 
+    <color name="people_give_accent">#EA580C</color>
+    <color name="people_give_tint">#FFF7ED</color>
+    <color name="people_receive_accent">#0284C7</color>
+    <color name="people_receive_tint">#F0F9FF</color>
+
     <color name="chart_empty">#CBD5E1</color>
 </resources>

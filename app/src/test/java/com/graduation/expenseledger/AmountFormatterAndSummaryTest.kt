@@ -118,4 +118,101 @@ class AmountFormatterAndSummaryTest {
             quote?.formattedCompact()
         )
     }
+
+    @Test
+    fun personSummaryComputesToGiveAndToReceivePercentagesAccurately() {
+        val summary = com.graduation.expenseledger.model.PersonLedgerSummary(
+            totalToGive = BigDecimal("4000.00"),
+            totalToReceive = BigDecimal("6000.00"),
+            toGiveCount = 2,
+            toReceiveCount = 1
+        )
+        assertTrue(summary.hasData)
+        assertEquals(BigDecimal("10000.00"), summary.grandTotal)
+        assertEquals(BigDecimal("2000.00"), summary.netPersonBalance)
+        assertEquals(40.0, summary.toGivePercentage, 0.01)
+        assertEquals(60.0, summary.toReceivePercentage, 0.01)
+    }
+
+    @Test
+    fun growthSeriesAccumulatesExpensesOnXAndRevenueOnYChronologically() {
+        val entries = listOf(
+            com.graduation.expenseledger.model.LedgerEntry(
+                id = 1,
+                type = com.graduation.expenseledger.model.LedgerType.EXPENSE,
+                title = "Rent",
+                category = "Rent",
+                amount = BigDecimal("1000.00"),
+                timestampMillis = 1000L
+            ),
+            com.graduation.expenseledger.model.LedgerEntry(
+                id = 2,
+                type = com.graduation.expenseledger.model.LedgerType.REVENUE,
+                title = "Salary",
+                category = "Salary",
+                amount = BigDecimal("5000.00"),
+                timestampMillis = 2000L
+            ),
+            com.graduation.expenseledger.model.LedgerEntry(
+                id = 3,
+                type = com.graduation.expenseledger.model.LedgerType.EXPENSE,
+                title = "Food",
+                category = "Food",
+                amount = BigDecimal("500.00"),
+                timestampMillis = 3000L
+            )
+        )
+
+        val points = com.graduation.expenseledger.model.GrowthSeriesBuilder.build(entries)
+        assertEquals(4, points.size) // origin + 3 steps
+        assertEquals(BigDecimal.ZERO, points[0].cumulativeExpenses)
+        assertEquals(BigDecimal.ZERO, points[0].cumulativeRevenue)
+        assertEquals(BigDecimal("1000.00"), points[1].cumulativeExpenses)
+        assertEquals(BigDecimal.ZERO, points[1].cumulativeRevenue)
+        assertEquals(BigDecimal("1000.00"), points[2].cumulativeExpenses)
+        assertEquals(BigDecimal("5000.00"), points[2].cumulativeRevenue)
+        assertEquals(BigDecimal("1500.00"), points[3].cumulativeExpenses)
+        assertEquals(BigDecimal("5000.00"), points[3].cumulativeRevenue)
+    }
+
+    @Test
+    fun timePeriodFiltersWeeklyMonthlyAndYearlyAccurately() {
+        val tz = java.util.TimeZone.getTimeZone("UTC")
+        val cal = java.util.Calendar.getInstance(tz).apply {
+            set(2026, java.util.Calendar.DECEMBER, 23, 12, 0, 0) // Wednesday
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val now = cal.timeInMillis
+
+        val sameWeek = java.util.Calendar.getInstance(tz).apply {
+            set(2026, java.util.Calendar.DECEMBER, 21, 9, 0, 0) // Monday same week
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val earlierThisMonth = java.util.Calendar.getInstance(tz).apply {
+            set(2026, java.util.Calendar.DECEMBER, 2, 9, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val earlierThisYear = java.util.Calendar.getInstance(tz).apply {
+            set(2026, java.util.Calendar.MARCH, 15, 9, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val lastYear = java.util.Calendar.getInstance(tz).apply {
+            set(2025, java.util.Calendar.NOVEMBER, 10, 9, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        assertTrue(com.graduation.expenseledger.model.TimePeriod.WEEKLY.contains(sameWeek, now, tz))
+        assertFalse(com.graduation.expenseledger.model.TimePeriod.WEEKLY.contains(earlierThisMonth, now, tz))
+
+        assertTrue(com.graduation.expenseledger.model.TimePeriod.MONTHLY.contains(earlierThisMonth, now, tz))
+        assertFalse(com.graduation.expenseledger.model.TimePeriod.MONTHLY.contains(earlierThisYear, now, tz))
+
+        assertTrue(com.graduation.expenseledger.model.TimePeriod.YEARLY.contains(earlierThisYear, now, tz))
+        assertFalse(com.graduation.expenseledger.model.TimePeriod.YEARLY.contains(lastYear, now, tz))
+
+        assertTrue(com.graduation.expenseledger.model.TimePeriod.ALL_TIME.contains(lastYear, now, tz))
+    }
 }

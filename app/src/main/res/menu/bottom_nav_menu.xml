@@ -9,7 +9,11 @@
         android:icon="@drawable/ic_revenue"
         android:title="@string/nav_revenue" />
     <item
-        android:id="@+id/nav_chart"
-        android:icon="@drawable/ic_pie_chart"
-        android:title="@string/nav_chart" />
+        android:id="@+id/nav_people"
+        android:icon="@drawable/ic_people"
+        android:title="@string/nav_people" />
+    <item
+        android:id="@+id/nav_analytics"
+        android:icon="@drawable/ic_analytics"
+        android:title="@string/nav_analytics" />
 </menu>

@@ -9,7 +9,8 @@ import com.graduation.expenseledger.config.PanelColorOption
 import com.graduation.expenseledger.config.ThemeOption
 
 /**
- * Local SQLite database storing ledger entries, user profiles, and internet-synced quotes.
+ * Local SQLite database storing ledger entries, user profiles, peer-to-peer dues,
+ * and internet-synced quotes.
  * Amounts are stored as exact decimal TEXT values so 11-digit numbers never suffer float drift.
  */
 class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
@@ -62,6 +63,7 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
         )
 
         createSyncedQuotesTable(db)
+        createPersonTransactionsTable(db)
         seedDefaultProfile(db)
     }
 
@@ -83,6 +85,9 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
             )
             createSyncedQuotesTable(db)
         }
+        if (oldVersion < 4) {
+            createPersonTransactionsTable(db)
+        }
     }
 
     private fun createSyncedQuotesTable(db: SQLiteDatabase) {
@@ -95,6 +100,26 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
                 $COL_QUOTE_FETCHED_AT INTEGER NOT NULL
             )
             """.trimIndent()
+        )
+    }
+
+    private fun createPersonTransactionsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_PERSON_TRANSACTIONS (
+                $COL_PERSON_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                $COL_PERSON_USER_ID INTEGER NOT NULL DEFAULT ${AppConfig.DEFAULT_USER_ID},
+                $COL_PERSON_NAME TEXT NOT NULL,
+                $COL_PERSON_DIRECTION TEXT NOT NULL,
+                $COL_PERSON_AMOUNT TEXT NOT NULL,
+                $COL_PERSON_NOTE TEXT NOT NULL DEFAULT '',
+                $COL_PERSON_TIMESTAMP INTEGER NOT NULL,
+                FOREIGN KEY ($COL_PERSON_USER_ID) REFERENCES $TABLE_USER_PROFILES($COL_PROFILE_ID)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS idx_person_user_dir ON $TABLE_PERSON_TRANSACTIONS ($COL_PERSON_USER_ID, $COL_PERSON_DIRECTION, $COL_PERSON_TIMESTAMP DESC)"
         )
     }
 
@@ -120,7 +145,7 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DATABASE_NAME = "expense_ledger.db"
-        const val DATABASE_VERSION = 3
+        const val DATABASE_VERSION = 4
 
         const val TABLE_USER_PROFILES = "user_profiles"
         const val COL_PROFILE_ID = "id"
@@ -148,5 +173,14 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
         const val COL_QUOTE_TEXT = "quote_text"
         const val COL_QUOTE_AUTHOR = "author"
         const val COL_QUOTE_FETCHED_AT = "fetched_at"
+
+        const val TABLE_PERSON_TRANSACTIONS = "person_transactions"
+        const val COL_PERSON_ID = "id"
+        const val COL_PERSON_USER_ID = "user_id"
+        const val COL_PERSON_NAME = "person_name"
+        const val COL_PERSON_DIRECTION = "direction"
+        const val COL_PERSON_AMOUNT = "amount"
+        const val COL_PERSON_NOTE = "note"
+        const val COL_PERSON_TIMESTAMP = "timestamp"
     }
 }

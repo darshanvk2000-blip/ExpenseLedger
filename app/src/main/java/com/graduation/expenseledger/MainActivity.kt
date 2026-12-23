@@ -110,7 +110,8 @@ class MainActivity : AppCompatActivity() {
         val fragment: Fragment = when (tabId) {
             R.id.nav_expenses -> LedgerFragment.newInstance(LedgerType.EXPENSE)
             R.id.nav_revenue -> LedgerFragment.newInstance(LedgerType.REVENUE)
-            R.id.nav_chart -> SummaryFragment()
+            R.id.nav_people -> com.graduation.expenseledger.ui.people.PeopleFragment()
+            R.id.nav_analytics -> SummaryFragment()
             else -> LedgerFragment.newInstance(LedgerType.EXPENSE)
         }
 
@@ -125,7 +126,8 @@ class MainActivity : AppCompatActivity() {
         binding.tvScreenTitle.text = when (tabId) {
             R.id.nav_expenses -> getString(R.string.nav_expenses)
             R.id.nav_revenue -> getString(R.string.nav_revenue)
-            R.id.nav_chart -> getString(R.string.nav_chart)
+            R.id.nav_people -> getString(R.string.nav_people)
+            R.id.nav_analytics -> getString(R.string.nav_analytics)
             else -> getString(R.string.app_name)
         }
     }
@@ -184,6 +186,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshActiveFragment() {
         when (val current = supportFragmentManager.findFragmentById(R.id.fragmentContainer)) {
             is LedgerFragment -> current.refreshData()
+            is com.graduation.expenseledger.ui.people.PeopleFragment -> current.refreshData()
             is SummaryFragment -> current.refreshData()
         }
     }
