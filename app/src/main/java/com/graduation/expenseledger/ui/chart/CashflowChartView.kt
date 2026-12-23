@@ -27,6 +27,8 @@ class CashflowChartView @JvmOverloads constructor(
 
     private var months: List<MonthlyCashflow> = emptyList()
     private var currencySymbol: String = AppConfig.DEFAULT_CURRENCY_SYMBOL
+    private var animProgress: Float = 1f
+    private var barAnimator: android.animation.ValueAnimator? = null
 
     private val barRect = RectF()
     private val highlightRect = RectF()
@@ -74,7 +76,31 @@ class CashflowChartView @JvmOverloads constructor(
     fun setData(monthlyCashflow: List<MonthlyCashflow>, currency: String) {
         months = monthlyCashflow
         currencySymbol = currency
-        invalidate()
+
+        barAnimator?.cancel()
+        val hasAny = monthlyCashflow.any {
+            it.expenses.signum() > 0 || it.revenue.signum() > 0
+        }
+        if (!hasAny) {
+            animProgress = 1f
+            invalidate()
+            return
+        }
+
+        barAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 540L
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener { anim ->
+                animProgress = anim.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        barAnimator?.cancel()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -130,23 +156,23 @@ class CashflowChartView @JvmOverloads constructor(
                 canvas.drawRoundRect(highlightRect, dpToPx(6f), dpToPx(6f), deficitHighlightPaint)
             }
 
-            // Revenue bar (left of center)
-            val revRatio = (month.revenue.toDouble() / scaleMax).toFloat().coerceIn(0f, 1f)
+            // Revenue bar (left of center, rises smoothly)
+            val revRatio = (month.revenue.toDouble() / scaleMax).toFloat().coerceIn(0f, 1f) * animProgress
             if (revRatio > 0f) {
                 val revTop = (chartBottom - revRatio * chartH).coerceAtMost(chartBottom - dpToPx(3f))
                 barRect.set(centerX - barGap / 2f - barWidth, revTop, centerX - barGap / 2f, chartBottom)
                 canvas.drawRoundRect(barRect, corner, corner, revenueBarPaint)
             }
 
-            // Expense bar (right of center)
-            val expRatio = (month.expenses.toDouble() / scaleMax).toFloat().coerceIn(0f, 1f)
+            // Expense bar (right of center, rises smoothly)
+            val expRatio = (month.expenses.toDouble() / scaleMax).toFloat().coerceIn(0f, 1f) * animProgress
             if (expRatio > 0f) {
                 val expTop = (chartBottom - expRatio * chartH).coerceAtMost(chartBottom - dpToPx(3f))
                 barRect.set(centerX + barGap / 2f, expTop, centerX + barGap / 2f + barWidth, chartBottom)
                 canvas.drawRoundRect(barRect, corner, corner, expenseBarPaint)
 
                 // Crisp warning dot above overspent expense bar
-                if (month.isOverspent) {
+                if (month.isOverspent && animProgress > 0.85f) {
                     canvas.drawCircle(
                         centerX + barGap / 2f + barWidth / 2f,
                         (expTop - dpToPx(6f)).coerceAtLeast(dpToPx(4f)),

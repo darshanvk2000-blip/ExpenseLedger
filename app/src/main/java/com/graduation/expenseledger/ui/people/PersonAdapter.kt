@@ -25,6 +25,7 @@ class PersonAdapter(
     private var entries: List<PersonLedgerEntry> = emptyList()
     private var currencySymbol: String = AppConfig.DEFAULT_CURRENCY_SYMBOL
     private var showPersonName: Boolean = true
+    private var lastAnimatedPosition: Int = -1
     private val dateFormatter = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
 
     fun submitData(
@@ -35,6 +36,7 @@ class PersonAdapter(
         entries = newEntries
         currencySymbol = currency
         showPersonName = showNameOnRows
+        lastAnimatedPosition = -1
         notifyDataSetChanged()
     }
 
@@ -49,6 +51,20 @@ class PersonAdapter(
 
     override fun onBindViewHolder(holder: PersonViewHolder, position: Int) {
         holder.bind(entries[position])
+        if (position > lastAnimatedPosition && position < 10) {
+            lastAnimatedPosition = position
+            holder.itemView.alpha = 0f
+            holder.itemView.translationY = 18f
+            holder.itemView.animate()
+                .alpha(if (entries[position].isSettled) 0.72f else 1f)
+                .translationY(0f)
+                .setStartDelay((position * 30L).coerceAtMost(210L))
+                .setDuration(220L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator())
+                .start()
+        } else {
+            holder.itemView.translationY = 0f
+        }
     }
 
     override fun getItemCount(): Int = entries.size
@@ -85,9 +101,9 @@ class PersonAdapter(
             } else {
                 R.color.people_receive_accent
             }
-            binding.tvPersonAmount.setTextColor(
-                ContextCompat.getColor(binding.root.context, colorRes)
-            )
+            val resolvedColor = ContextCompat.getColor(binding.root.context, colorRes)
+            binding.tvPersonAmount.setTextColor(resolvedColor)
+            binding.viewPersonAccent.setBackgroundColor(resolvedColor)
 
             if (entry.isSettled) {
                 binding.tvPersonAmount.paintFlags =

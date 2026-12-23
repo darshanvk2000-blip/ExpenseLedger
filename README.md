@@ -15,7 +15,9 @@ A minimal, modular Android application built in **Kotlin** with **Material 3** a
 3. **Analytics & Monthly Cashflow Diagnostics**
    - **Expenses vs Revenue** overview pie chart + percentage, exact total amount, Net Balance, and Combined Total.
    - **Monthly Cashflow** grouped bar chart (last 6 months of Revenue vs Expenses) highlighting overspent/deficit months in red, paired with automated diagnostic insights (**Deficit / Burn Rate**, **Biggest Expense Drain Category**, and **Worst Overspent Month**) so users immediately spot what went wrong.
-4. **Compact Header, Profile & 100,000 Silent Motivational Quotes**
+4. **Opening App Logo Splash, Custom Animations & 100,000 Silent Quotes**
+   - Opens with the **Expense Ledger app logo** (`SplashActivity` + Android 12+ SplashScreen theme) and smooth spring-scale transition into the main app.
+   - Custom animations throughout: animated Pie Chart sweeps, rising Monthly Cashflow bars, smooth tab slide-fade transitions, staggered card entrances, FAB spring-in, and smooth quote cross-fade.
    - Clean, short header with an empty top-left corner and a distinct, independently coloured top-right panel showing a compact read-only motivational quote and circular profile avatar (tap avatar to view your Display Name and customize profile photo, currency, app theme, and top-right panel colour).
    - 100,000 packaged motivational quotes (`assets/quotes/`) + silent automatic background internet downloads on every app access.
 
@@ -23,7 +25,7 @@ A minimal, modular Android application built in **Kotlin** with **Material 3** a
 
 ## Pre-Built APK
 
-- `dist/ExpenseLedger-v1.6.1.apk` (Android 7.0 / API 24+)
+- `dist/ExpenseLedger-v1.7.0.apk` (Android 7.0 / API 24+)
 
 ---
 

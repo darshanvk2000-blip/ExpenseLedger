@@ -1,22 +1,25 @@
 package com.graduation.expenseledger.ui.chart
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import androidx.core.content.ContextCompat
 import com.graduation.expenseledger.R
 import com.graduation.expenseledger.util.AmountFormatter
+import com.graduation.expenseledger.util.ThemeManager
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Minimal custom Canvas Pie Chart showing Expenses vs Revenue proportions.
- * No third-party chart library is required, making styling and customization straightforward.
+ * Minimal custom Canvas Pie Chart with smooth sweep animation showing slice proportions.
  */
 class PieChartView @JvmOverloads constructor(
     context: Context,
@@ -27,6 +30,8 @@ class PieChartView @JvmOverloads constructor(
     private var expensePercent: Double = 0.0
     private var revenuePercent: Double = 0.0
     private var hasData: Boolean = false
+    private var animationProgress: Float = 1f
+    private var sweepAnimator: ValueAnimator? = null
 
     private val rectF = RectF()
 
@@ -42,13 +47,13 @@ class PieChartView @JvmOverloads constructor(
 
     private val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = com.graduation.expenseledger.util.ThemeManager.resolveColor(context, R.attr.appChartEmpty)
+        color = ThemeManager.resolveColor(context, R.attr.appChartEmpty)
     }
 
     private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = dpToPx(2.5f)
-        color = com.graduation.expenseledger.util.ThemeManager.resolveColor(context, R.attr.appCardBackground)
+        color = ThemeManager.resolveColor(context, R.attr.appCardBackground)
     }
 
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -59,7 +64,7 @@ class PieChartView @JvmOverloads constructor(
     }
 
     private val emptyLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = com.graduation.expenseledger.util.ThemeManager.resolveColor(context, R.attr.appTextSecondary)
+        color = ThemeManager.resolveColor(context, R.attr.appTextSecondary)
         textAlign = Paint.Align.CENTER
         textSize = spToPx(14f)
         isFakeBoldText = true
@@ -75,7 +80,28 @@ class PieChartView @JvmOverloads constructor(
         this.expensePercent = expensePercent.coerceIn(0.0, 100.0)
         this.revenuePercent = revenuePercent.coerceIn(0.0, 100.0)
         this.hasData = hasData
-        invalidate()
+
+        sweepAnimator?.cancel()
+        if (!hasData) {
+            animationProgress = 1f
+            invalidate()
+            return
+        }
+
+        sweepAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 520L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { anim ->
+                animationProgress = anim.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        sweepAnimator?.cancel()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -102,48 +128,56 @@ class PieChartView @JvmOverloads constructor(
             return
         }
 
-        val expenseSweep = (expensePercent / 100.0 * 360.0).toFloat()
-        val revenueSweep = (360f - expenseSweep).coerceAtLeast(0f)
+        val fullExpenseSweep = (expensePercent / 100.0 * 360.0).toFloat()
+        val fullRevenueSweep = (360f - fullExpenseSweep).coerceAtLeast(0f)
+        val totalAnimatedSweep = 360f * animationProgress
+        val drawnExpenseSweep = min(fullExpenseSweep, totalAnimatedSweep)
+        val drawnRevenueSweep = (totalAnimatedSweep - fullExpenseSweep).coerceIn(0f, fullRevenueSweep)
+
         val startAngle = -90f
 
-        if (expenseSweep > 0f) {
-            canvas.drawArc(rectF, startAngle, expenseSweep, true, expensePaint)
+        if (drawnExpenseSweep > 0f) {
+            canvas.drawArc(rectF, startAngle, drawnExpenseSweep, true, expensePaint)
         }
-        if (revenueSweep > 0f) {
-            canvas.drawArc(rectF, startAngle + expenseSweep, revenueSweep, true, revenuePaint)
+        if (drawnRevenueSweep > 0f) {
+            canvas.drawArc(rectF, startAngle + fullExpenseSweep, drawnRevenueSweep, true, revenuePaint)
         }
 
-        // Draw crisp divider lines when both slices exist
-        if (expenseSweep > 0f && revenueSweep > 0f) {
+        if (fullExpenseSweep > 0f && fullRevenueSweep > 0f && animationProgress > 0.95f) {
             drawRadiusLine(canvas, centerX, centerY, radius, startAngle)
-            drawRadiusLine(canvas, centerX, centerY, radius, startAngle + expenseSweep)
+            drawRadiusLine(canvas, centerX, centerY, radius, startAngle + fullExpenseSweep)
         }
 
-        // Draw percentage labels inside slices large enough to keep text legible
-        if (expensePercent >= 99.9) {
-            drawCenteredText(canvas, AmountFormatter.formatPercentage(expensePercent), centerX, centerY)
-        } else if (revenuePercent >= 99.9) {
-            drawCenteredText(canvas, AmountFormatter.formatPercentage(revenuePercent), centerX, centerY)
-        } else {
-            if (expensePercent >= 10.0) {
-                drawSliceLabel(
-                    canvas,
-                    AmountFormatter.formatPercentage(expensePercent),
-                    centerX,
-                    centerY,
-                    radius * 0.58f,
-                    startAngle + expenseSweep / 2f
-                )
-            }
-            if (revenuePercent >= 10.0) {
-                drawSliceLabel(
-                    canvas,
-                    AmountFormatter.formatPercentage(revenuePercent),
-                    centerX,
-                    centerY,
-                    radius * 0.58f,
-                    startAngle + expenseSweep + revenueSweep / 2f
-                )
+        // Smoothly fade percentage labels in as the sweep completes
+        if (animationProgress >= 0.72f) {
+            val labelAlpha = (((animationProgress - 0.72f) / 0.28f).coerceIn(0f, 1f) * 255).toInt()
+            labelPaint.alpha = labelAlpha
+
+            if (expensePercent >= 99.9) {
+                drawCenteredText(canvas, AmountFormatter.formatPercentage(expensePercent), centerX, centerY)
+            } else if (revenuePercent >= 99.9) {
+                drawCenteredText(canvas, AmountFormatter.formatPercentage(revenuePercent), centerX, centerY)
+            } else {
+                if (expensePercent >= 10.0) {
+                    drawSliceLabel(
+                        canvas,
+                        AmountFormatter.formatPercentage(expensePercent),
+                        centerX,
+                        centerY,
+                        radius * 0.58f,
+                        startAngle + fullExpenseSweep / 2f
+                    )
+                }
+                if (revenuePercent >= 10.0) {
+                    drawSliceLabel(
+                        canvas,
+                        AmountFormatter.formatPercentage(revenuePercent),
+                        centerX,
+                        centerY,
+                        radius * 0.58f,
+                        startAngle + fullExpenseSweep + fullRevenueSweep / 2f
+                    )
+                }
             }
         }
     }
@@ -181,16 +215,8 @@ class PieChartView @JvmOverloads constructor(
     }
 
     private fun dpToPx(dp: Float): Float =
-        android.util.TypedValue.applyDimension(
-            android.util.TypedValue.COMPLEX_UNIT_DIP,
-            dp,
-            resources.displayMetrics
-        )
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, resources.displayMetrics)
 
     private fun spToPx(sp: Float): Float =
-        android.util.TypedValue.applyDimension(
-            android.util.TypedValue.COMPLEX_UNIT_SP,
-            sp,
-            resources.displayMetrics
-        )
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
 }

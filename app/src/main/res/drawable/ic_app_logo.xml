@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Rounded slate app logo container matching ic_launcher -->
+    <path
+        android:fillColor="#1E293B"
+        android:pathData="M28,12h52c8.84,0 16,7.16 16,16v52c0,8.84 -7.16,16 -16,16h-52c-8.84,0 -16,-7.16 -16,-16v-52c0,-8.84 7.16,-16 16,-16z" />
+    <!-- Crisp white & emerald pie glyph -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M52,30c-12.15,0 -22,9.85 -22,22s9.85,22 22,22c11.15,0 20.35,-8.29 21.8,-19.05H52V30z" />
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M56,30v21.29h21.8C76.35,40.53 67.15,31.32 56,30z" />
+</vector>

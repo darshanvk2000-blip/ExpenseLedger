@@ -62,4 +62,9 @@
         <item name="appRevenueTint">@color/dark_revenue_tint</item>
         <item name="appChartEmpty">@color/dark_chart_empty</item>
     </style>
+
+    <!-- Opening Splash Theme showing the app logo immediately -->
+    <style name="Theme.ExpenseLedger.Splash" parent="Theme.ExpenseLedger">
+        <item name="android:windowBackground">@drawable/splash_window_bg</item>
+    </style>
 </resources>

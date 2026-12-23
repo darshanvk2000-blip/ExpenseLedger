@@ -141,6 +141,16 @@ class LedgerFragment : Fragment() {
             if (isExpense) R.color.expense_accent else R.color.revenue_accent
         )
         binding.tvTotalAmount.setTextColor(accentColor)
+        binding.viewSummaryAccentBar.setBackgroundColor(accentColor)
+
+        binding.fabAddEntry.scaleX = 0.75f
+        binding.fabAddEntry.scaleY = 0.75f
+        binding.fabAddEntry.animate()
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(260L)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.3f))
+            .start()
     }
 
     private fun setupPeriodFilter() {

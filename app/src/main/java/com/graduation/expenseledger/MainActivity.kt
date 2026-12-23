@@ -57,7 +57,7 @@ class MainActivity : AppCompatActivity() {
             ?: R.id.nav_expenses
 
         if (savedInstanceState == null) {
-            showTab(selectedTabId)
+            showTab(selectedTabId, animate = false)
         }
         binding.bottomNavigation.selectedItemId = selectedTabId
     }
@@ -101,7 +101,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showTab(tabId: Int) {
+    private fun showTab(tabId: Int, animate: Boolean = true) {
         val fragment: Fragment = when (tabId) {
             R.id.nav_expenses -> LedgerFragment.newInstance(LedgerType.EXPENSE)
             R.id.nav_revenue -> LedgerFragment.newInstance(LedgerType.REVENUE)
@@ -110,9 +110,14 @@ class MainActivity : AppCompatActivity() {
             else -> LedgerFragment.newInstance(LedgerType.EXPENSE)
         }
 
-        supportFragmentManager.beginTransaction()
-            .replace(R.id.fragmentContainer, fragment)
-            .commit()
+        val tx = supportFragmentManager.beginTransaction()
+        if (animate) {
+            tx.setCustomAnimations(
+                R.anim.fragment_slide_fade_in,
+                R.anim.fragment_slide_fade_out
+            )
+        }
+        tx.replace(R.id.fragmentContainer, fragment).commit()
     }
 
     private fun updateTopRightPanelUi() {
@@ -152,7 +157,13 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
                     currentQuote = selectedQuote
+                    binding.tvTopRightQuote.animate().cancel()
+                    binding.tvTopRightQuote.alpha = 0f
                     binding.tvTopRightQuote.text = selectedQuote.formattedCompact()
+                    binding.tvTopRightQuote.animate()
+                        .alpha(1f)
+                        .setDuration(260L)
+                        .start()
                 }
             }
         }

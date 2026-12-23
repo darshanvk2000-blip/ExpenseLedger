@@ -17,18 +17,29 @@
             android:layout_marginStart="16dp"
             android:layout_marginTop="12dp"
             android:layout_marginEnd="16dp"
-            android:layout_marginBottom="8dp"
+            android:layout_marginBottom="10dp"
             app:cardBackgroundColor="?attr/appCardBackground"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="0dp"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="1dp"
             app:strokeColor="?attr/appCardStroke"
             app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="14dp">
+                android:orientation="vertical">
+
+                <View
+                    android:id="@+id/viewSummaryAccentBar"
+                    android:layout_width="match_parent"
+                    android:layout_height="4dp"
+                    android:background="@color/expense_accent" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -78,6 +89,7 @@
                     app:autoSizeMinTextSize="14sp"
                     app:autoSizeStepGranularity="1sp"
                     app:autoSizeTextType="uniform" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
