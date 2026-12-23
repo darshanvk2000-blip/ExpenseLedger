@@ -2,25 +2,28 @@ package com.graduation.expenseledger.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import com.graduation.expenseledger.config.AppConfig
 import com.graduation.expenseledger.config.PanelColorOption
 import com.graduation.expenseledger.config.ThemeOption
-import com.graduation.expenseledger.model.GrowthPoint
-import com.graduation.expenseledger.model.GrowthSeriesBuilder
+import com.graduation.expenseledger.model.CashflowAnalyticsBuilder
+import com.graduation.expenseledger.model.FinancialDiagnostic
 import com.graduation.expenseledger.model.LedgerEntry
 import com.graduation.expenseledger.model.LedgerSummary
 import com.graduation.expenseledger.model.LedgerType
+import com.graduation.expenseledger.model.PeopleFilterMode
 import com.graduation.expenseledger.model.PersonDirection
 import com.graduation.expenseledger.model.PersonLedgerEntry
 import com.graduation.expenseledger.model.PersonLedgerSummary
+import com.graduation.expenseledger.model.RegisteredPerson
 import com.graduation.expenseledger.model.TimePeriod
 import com.graduation.expenseledger.model.UserProfile
 import java.math.BigDecimal
 
 /**
  * Repository layer separating UI screens from SQLite storage.
- * Handles Expenses, Revenue, period filtering, cumulative XY growth points,
- * People (To Give / To Receive) ledgers, and User Profiles.
+ * Handles Expenses, Revenue, period filtering, cashflow diagnostics,
+ * registered People (To Give / To Receive + settlement), and User Profiles.
  */
 class LedgerRepository(context: Context) {
 
@@ -81,17 +84,8 @@ class LedgerRepository(context: Context) {
         return entries
     }
 
-    fun getGrowthSeries(userId: Long = AppConfig.DEFAULT_USER_ID): List<GrowthPoint> {
-        return GrowthSeriesBuilder.build(getAllEntriesChronological(userId))
-    }
-
-    fun getTotalForType(
-        type: LedgerType,
-        userId: Long = AppConfig.DEFAULT_USER_ID
-    ): BigDecimal {
-        return getEntries(type, userId).fold(BigDecimal.ZERO) { acc, item ->
-            acc.add(item.amount)
-        }
+    fun getFinancialDiagnostic(userId: Long = AppConfig.DEFAULT_USER_ID): FinancialDiagnostic {
+        return CashflowAnalyticsBuilder.build(getAllEntriesChronological(userId))
     }
 
     fun getSummary(userId: Long = AppConfig.DEFAULT_USER_ID): LedgerSummary {
@@ -147,30 +141,118 @@ class LedgerRepository(context: Context) {
         )
     }
 
-    // --- People (To Give / To Receive) Ledger CRUD ---
+    // --- Registered People & Settleable Peer-to-Peer Ledger ---
+
+    fun registerPerson(name: String, userId: Long = AppConfig.DEFAULT_USER_ID): RegisteredPerson {
+        val cleanName = name.trim()
+        val db = dbHelper.writableDatabase
+
+        // Return existing person if already registered (case-insensitive)
+        db.rawQuery(
+            "SELECT ${LedgerDatabaseHelper.COL_PEOPLE_ID}, ${LedgerDatabaseHelper.COL_PEOPLE_NAME} " +
+                "FROM ${LedgerDatabaseHelper.TABLE_PEOPLE} " +
+                "WHERE ${LedgerDatabaseHelper.COL_PEOPLE_USER_ID} = ? AND LOWER(${LedgerDatabaseHelper.COL_PEOPLE_NAME}) = LOWER(?)",
+            arrayOf(userId.toString(), cleanName)
+        ).use { c ->
+            if (c.moveToFirst()) {
+                return RegisteredPerson(id = c.getLong(0), userId = userId, name = c.getString(1))
+            }
+        }
+
+        val values = ContentValues().apply {
+            put(LedgerDatabaseHelper.COL_PEOPLE_USER_ID, userId)
+            put(LedgerDatabaseHelper.COL_PEOPLE_NAME, cleanName)
+            put(LedgerDatabaseHelper.COL_PEOPLE_CREATED_AT, System.currentTimeMillis())
+        }
+        val id = db.insertWithOnConflict(
+            LedgerDatabaseHelper.TABLE_PEOPLE,
+            null,
+            values,
+            SQLiteDatabase.CONFLICT_IGNORE
+        )
+        return RegisteredPerson(id = id, userId = userId, name = cleanName)
+    }
+
+    fun getRegisteredPeople(userId: Long = AppConfig.DEFAULT_USER_ID): List<RegisteredPerson> {
+        val db = dbHelper.readableDatabase
+        val allActive = getPersonEntries(userId = userId, filterMode = PeopleFilterMode.ACTIVE)
+
+        val people = mutableListOf<RegisteredPerson>()
+        val cursor = db.query(
+            LedgerDatabaseHelper.TABLE_PEOPLE,
+            null,
+            "${LedgerDatabaseHelper.COL_PEOPLE_USER_ID} = ?",
+            arrayOf(userId.toString()),
+            null,
+            null,
+            "${LedgerDatabaseHelper.COL_PEOPLE_NAME} COLLATE NOCASE ASC"
+        )
+        cursor.use {
+            while (it.moveToNext()) {
+                val pid = it.getLong(it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PEOPLE_ID))
+                val pname = it.getString(it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PEOPLE_NAME))
+                val matching = allActive.filter { tx ->
+                    tx.personId == pid || (tx.personId == 0L && tx.personName.equals(pname, ignoreCase = true))
+                }
+                val give = matching.filter { tx -> tx.direction == PersonDirection.TO_GIVE }
+                    .fold(BigDecimal.ZERO) { acc, tx -> acc.add(tx.amount) }
+                val receive = matching.filter { tx -> tx.direction == PersonDirection.TO_RECEIVE }
+                    .fold(BigDecimal.ZERO) { acc, tx -> acc.add(tx.amount) }
+                people.add(
+                    RegisteredPerson(
+                        id = pid,
+                        userId = userId,
+                        name = pname,
+                        pendingToGive = give,
+                        pendingToReceive = receive,
+                        pendingCount = matching.size
+                    )
+                )
+            }
+        }
+        return people
+    }
 
     fun getPersonEntries(
         userId: Long = AppConfig.DEFAULT_USER_ID,
-        directionFilter: PersonDirection? = null
+        personId: Long? = null,
+        filterMode: PeopleFilterMode = PeopleFilterMode.ACTIVE
     ): List<PersonLedgerEntry> {
         val entries = mutableListOf<PersonLedgerEntry>()
         val db = dbHelper.readableDatabase
-        val selection = if (directionFilter == null) {
-            "${LedgerDatabaseHelper.COL_PERSON_USER_ID} = ?"
-        } else {
-            "${LedgerDatabaseHelper.COL_PERSON_USER_ID} = ? AND ${LedgerDatabaseHelper.COL_PERSON_DIRECTION} = ?"
+
+        val clauses = mutableListOf("${LedgerDatabaseHelper.COL_PERSON_USER_ID} = ?")
+        val args = mutableListOf(userId.toString())
+
+        if (personId != null && personId > 0L) {
+            clauses.add("${LedgerDatabaseHelper.COL_PERSON_REF_ID} = ?")
+            args.add(personId.toString())
         }
-        val args = if (directionFilter == null) {
-            arrayOf(userId.toString())
-        } else {
-            arrayOf(userId.toString(), directionFilter.dbValue)
+
+        when (filterMode) {
+            PeopleFilterMode.ACTIVE -> {
+                clauses.add("${LedgerDatabaseHelper.COL_PERSON_IS_SETTLED} = 0")
+            }
+            PeopleFilterMode.TO_GIVE -> {
+                clauses.add("${LedgerDatabaseHelper.COL_PERSON_IS_SETTLED} = 0")
+                clauses.add("${LedgerDatabaseHelper.COL_PERSON_DIRECTION} = ?")
+                args.add(PersonDirection.TO_GIVE.dbValue)
+            }
+            PeopleFilterMode.TO_RECEIVE -> {
+                clauses.add("${LedgerDatabaseHelper.COL_PERSON_IS_SETTLED} = 0")
+                clauses.add("${LedgerDatabaseHelper.COL_PERSON_DIRECTION} = ?")
+                args.add(PersonDirection.TO_RECEIVE.dbValue)
+            }
+            PeopleFilterMode.SETTLED -> {
+                clauses.add("${LedgerDatabaseHelper.COL_PERSON_IS_SETTLED} = 1")
+            }
         }
 
         val cursor = db.query(
             LedgerDatabaseHelper.TABLE_PERSON_TRANSACTIONS,
             null,
-            selection,
-            args,
+            clauses.joinToString(" AND "),
+            args.toTypedArray(),
             null,
             null,
             "${LedgerDatabaseHelper.COL_PERSON_TIMESTAMP} DESC, ${LedgerDatabaseHelper.COL_PERSON_ID} DESC"
@@ -181,6 +263,7 @@ class LedgerRepository(context: Context) {
                     PersonLedgerEntry(
                         id = it.getLong(it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PERSON_ID)),
                         userId = it.getLong(it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PERSON_USER_ID)),
+                        personId = it.getLong(it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PERSON_REF_ID)),
                         personName = it.getString(it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PERSON_NAME)),
                         direction = PersonDirection.fromDbValue(
                             it.getString(it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PERSON_DIRECTION))
@@ -189,9 +272,9 @@ class LedgerRepository(context: Context) {
                             it.getString(it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PERSON_AMOUNT))
                         ),
                         note = it.getString(it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PERSON_NOTE)),
-                        timestampMillis = it.getLong(
-                            it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PERSON_TIMESTAMP)
-                        )
+                        isSettled = it.getInt(it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PERSON_IS_SETTLED)) == 1,
+                        settledAtMillis = it.getLong(it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PERSON_SETTLED_AT)),
+                        timestampMillis = it.getLong(it.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_PERSON_TIMESTAMP))
                     )
                 )
             }
@@ -199,10 +282,14 @@ class LedgerRepository(context: Context) {
         return entries
     }
 
-    fun getPersonSummary(userId: Long = AppConfig.DEFAULT_USER_ID): PersonLedgerSummary {
-        val all = getPersonEntries(userId)
-        val toGiveList = all.filter { it.direction == PersonDirection.TO_GIVE }
-        val toReceiveList = all.filter { it.direction == PersonDirection.TO_RECEIVE }
+    /** Computes active (unsettled) To Give vs To Receive totals for the People Pie Chart. */
+    fun getPersonSummary(
+        userId: Long = AppConfig.DEFAULT_USER_ID,
+        personId: Long? = null
+    ): PersonLedgerSummary {
+        val active = getPersonEntries(userId = userId, personId = personId, filterMode = PeopleFilterMode.ACTIVE)
+        val toGiveList = active.filter { it.direction == PersonDirection.TO_GIVE }
+        val toReceiveList = active.filter { it.direction == PersonDirection.TO_RECEIVE }
         val totalToGive = toGiveList.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.amount) }
         val totalToReceive = toReceiveList.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.amount) }
         return PersonLedgerSummary(
@@ -214,13 +301,22 @@ class LedgerRepository(context: Context) {
     }
 
     fun insertPersonEntry(entry: PersonLedgerEntry): Long {
+        val resolvedPerson = if (entry.personId > 0L) {
+            RegisteredPerson(id = entry.personId, userId = entry.userId, name = entry.personName)
+        } else {
+            registerPerson(entry.personName, entry.userId)
+        }
+
         val db = dbHelper.writableDatabase
         val values = ContentValues().apply {
             put(LedgerDatabaseHelper.COL_PERSON_USER_ID, entry.userId)
-            put(LedgerDatabaseHelper.COL_PERSON_NAME, entry.personName.trim())
+            put(LedgerDatabaseHelper.COL_PERSON_REF_ID, resolvedPerson.id)
+            put(LedgerDatabaseHelper.COL_PERSON_NAME, resolvedPerson.name)
             put(LedgerDatabaseHelper.COL_PERSON_DIRECTION, entry.direction.dbValue)
             put(LedgerDatabaseHelper.COL_PERSON_AMOUNT, entry.amount.toPlainString())
             put(LedgerDatabaseHelper.COL_PERSON_NOTE, entry.note.trim())
+            put(LedgerDatabaseHelper.COL_PERSON_IS_SETTLED, if (entry.isSettled) 1 else 0)
+            put(LedgerDatabaseHelper.COL_PERSON_SETTLED_AT, entry.settledAtMillis)
             put(LedgerDatabaseHelper.COL_PERSON_TIMESTAMP, entry.timestampMillis)
         }
         return db.insert(LedgerDatabaseHelper.TABLE_PERSON_TRANSACTIONS, null, values)
@@ -229,9 +325,10 @@ class LedgerRepository(context: Context) {
     fun updatePersonEntry(entry: PersonLedgerEntry): Int {
         val db = dbHelper.writableDatabase
         val values = ContentValues().apply {
+            put(LedgerDatabaseHelper.COL_PERSON_REF_ID, entry.personId)
             put(LedgerDatabaseHelper.COL_PERSON_NAME, entry.personName.trim())
             put(LedgerDatabaseHelper.COL_PERSON_DIRECTION, entry.direction.dbValue)
-            put(LedgerDatabaseHelper.COL_AMOUNT, entry.amount.toPlainString())
+            put(LedgerDatabaseHelper.COL_PERSON_AMOUNT, entry.amount.toPlainString())
             put(LedgerDatabaseHelper.COL_PERSON_NOTE, entry.note.trim())
         }
         return db.update(
@@ -239,6 +336,20 @@ class LedgerRepository(context: Context) {
             values,
             "${LedgerDatabaseHelper.COL_PERSON_ID} = ?",
             arrayOf(entry.id.toString())
+        )
+    }
+
+    fun settlePersonEntry(entryId: Long): Int {
+        val db = dbHelper.writableDatabase
+        val values = ContentValues().apply {
+            put(LedgerDatabaseHelper.COL_PERSON_IS_SETTLED, 1)
+            put(LedgerDatabaseHelper.COL_PERSON_SETTLED_AT, System.currentTimeMillis())
+        }
+        return db.update(
+            LedgerDatabaseHelper.TABLE_PERSON_TRANSACTIONS,
+            values,
+            "${LedgerDatabaseHelper.COL_PERSON_ID} = ?",
+            arrayOf(entryId.toString())
         )
     }
 

@@ -14,6 +14,7 @@ import com.graduation.expenseledger.model.LedgerType
 import com.graduation.expenseledger.model.Quote
 import com.graduation.expenseledger.ui.chart.SummaryFragment
 import com.graduation.expenseledger.ui.ledger.LedgerFragment
+import com.graduation.expenseledger.ui.people.PeopleFragment
 import com.graduation.expenseledger.ui.profile.ProfileDialogHelper
 import com.graduation.expenseledger.util.AvatarStorage
 import com.graduation.expenseledger.util.ThemeManager
@@ -57,26 +58,20 @@ class MainActivity : AppCompatActivity() {
 
         if (savedInstanceState == null) {
             showTab(selectedTabId)
-        } else {
-            updateSectionTitle(selectedTabId)
         }
         binding.bottomNavigation.selectedItemId = selectedTabId
     }
 
     override fun onStart() {
         super.onStart()
-        // Silently refresh the quote in the background every time the user accesses the app:
-        // 1) Immediately show a fresh random quote from the 100k metadata archive / cached store.
-        // 2) Quietly download fresh quotes from the internet in the background and display one
-        //    if available — with zero refresh buttons, dialogs, or notifications exposed to the user.
         refreshQuoteSilentlyInBackground()
     }
 
     private fun setupTopHeader() {
         updateTopRightPanelUi()
 
-        // Only the profile row is interactive; the quote view is strictly read-only.
-        binding.layoutTopRightProfile.setOnClickListener {
+        // Clicking profile avatar opens Profile dialog showing user name and appearance controls
+        binding.ivToolbarAvatar.setOnClickListener {
             ProfileDialogHelper.show(
                 context = this,
                 repository = repository,
@@ -110,7 +105,7 @@ class MainActivity : AppCompatActivity() {
         val fragment: Fragment = when (tabId) {
             R.id.nav_expenses -> LedgerFragment.newInstance(LedgerType.EXPENSE)
             R.id.nav_revenue -> LedgerFragment.newInstance(LedgerType.REVENUE)
-            R.id.nav_people -> com.graduation.expenseledger.ui.people.PeopleFragment()
+            R.id.nav_people -> PeopleFragment()
             R.id.nav_analytics -> SummaryFragment()
             else -> LedgerFragment.newInstance(LedgerType.EXPENSE)
         }
@@ -118,25 +113,12 @@ class MainActivity : AppCompatActivity() {
         supportFragmentManager.beginTransaction()
             .replace(R.id.fragmentContainer, fragment)
             .commit()
-
-        updateSectionTitle(tabId)
-    }
-
-    private fun updateSectionTitle(tabId: Int) {
-        binding.tvScreenTitle.text = when (tabId) {
-            R.id.nav_expenses -> getString(R.string.nav_expenses)
-            R.id.nav_revenue -> getString(R.string.nav_revenue)
-            R.id.nav_people -> getString(R.string.nav_people)
-            R.id.nav_analytics -> getString(R.string.nav_analytics)
-            else -> getString(R.string.app_name)
-        }
     }
 
     private fun updateTopRightPanelUi() {
         val profile = repository.getActiveProfile()
         val panelColor = PanelColorOption.fromKey(profile.panelColorKey)
 
-        // Apply independent colours to the distinct top-right profile + quote card
         val bgColor = Color.parseColor(panelColor.bgColorHex)
         val strokeColor = Color.parseColor(panelColor.strokeColorHex)
         val nameColor = Color.parseColor(panelColor.nameColorHex)
@@ -144,14 +126,9 @@ class MainActivity : AppCompatActivity() {
 
         binding.cardTopRightPanel.setCardBackgroundColor(bgColor)
         binding.cardTopRightPanel.strokeColor = strokeColor
-        binding.viewTopRightDivider.setBackgroundColor(strokeColor)
-        binding.tvTopRightUserName.setTextColor(nameColor)
         binding.tvTopRightQuote.setTextColor(quoteColor)
 
-        // Always show user name alongside the profile picture in the top-right corner
-        binding.tvTopRightUserName.text = profile.displayName.ifBlank { "Default User" }
-
-        val sizePx = (30 * resources.displayMetrics.density).toInt().coerceAtLeast(60)
+        val sizePx = (32 * resources.displayMetrics.density).toInt().coerceAtLeast(64)
         val bitmap = AvatarStorage.loadCircularBitmap(profile.avatarPath, sizePx)
         if (bitmap != null) {
             binding.ivToolbarAvatar.setPadding(0, 0, 0, 0)
@@ -169,8 +146,6 @@ class MainActivity : AppCompatActivity() {
     private fun refreshQuoteSilentlyInBackground() {
         val previousText = currentQuote?.text
         quoteExecutor.execute {
-            // Silently download a fresh quote from the internet first; if offline or unavailable,
-            // seamlessly pick a random quote from the 100,000 packaged metadata archive / local cache.
             val selectedQuote = quoteRepository.syncLiveQuotesFromInternet(excludeText = previousText)
                 ?: quoteRepository.getRandomQuote(excludeText = previousText)
 
@@ -186,7 +161,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshActiveFragment() {
         when (val current = supportFragmentManager.findFragmentById(R.id.fragmentContainer)) {
             is LedgerFragment -> current.refreshData()
-            is com.graduation.expenseledger.ui.people.PeopleFragment -> current.refreshData()
+            is PeopleFragment -> current.refreshData()
             is SummaryFragment -> current.refreshData()
         }
     }

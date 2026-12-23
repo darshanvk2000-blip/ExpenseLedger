@@ -129,20 +129,14 @@ class LedgerFragment : Fragment() {
         binding.tvTotalLabel.text = "${selectedPeriod.displayLabel} $typeName"
         binding.tvTotalAmount.text = AmountFormatter.formatAmount(filteredTotal, profile.currencySymbol)
 
-        val countLabel = if (filteredEntries.size == 1) "1 entry" else "${filteredEntries.size} entries"
-        binding.tvEntryMeta.text =
-            "$countLabel • ${selectedPeriod.displayLabel} view • Up to ${AppConfig.MAX_INTEGER_DIGITS} digits"
-
         adapter.submitData(filteredEntries, profile.currencySymbol)
 
         if (filteredEntries.isEmpty()) {
             binding.tvEmptyState.visibility = View.VISIBLE
             binding.rvEntries.visibility = View.GONE
-            binding.tvEmptyState.text = if (selectedPeriod == TimePeriod.ALL_TIME) {
-                getString(if (ledgerType == LedgerType.EXPENSE) R.string.empty_expenses else R.string.empty_revenue)
-            } else {
-                "No ${typeName.lowercase(Locale.getDefault())} recorded for ${selectedPeriod.displayLabel.lowercase(Locale.getDefault())} view.\nTap + to add one."
-            }
+            binding.tvEmptyState.text = getString(
+                if (ledgerType == LedgerType.EXPENSE) R.string.empty_expenses else R.string.empty_revenue
+            )
         } else {
             binding.tvEmptyState.visibility = View.GONE
             binding.rvEntries.visibility = View.VISIBLE

@@ -10,8 +10,8 @@ import java.math.RoundingMode
  * - [TO_RECEIVE]: Money the user is getting back from someone.
  */
 enum class PersonDirection(val dbValue: String, val displayLabel: String) {
-    TO_GIVE("TO_GIVE", "To Give (You Owe)"),
-    TO_RECEIVE("TO_RECEIVE", "To Receive (Getting Back)");
+    TO_GIVE("TO_GIVE", "To Give"),
+    TO_RECEIVE("TO_RECEIVE", "To Receive");
 
     companion object {
         fun fromDbValue(value: String?): PersonDirection {
@@ -20,16 +20,49 @@ enum class PersonDirection(val dbValue: String, val displayLabel: String) {
     }
 }
 
+/**
+ * Filter modes for the People ledger list.
+ */
+enum class PeopleFilterMode(val displayLabel: String) {
+    ACTIVE("Active"),
+    TO_GIVE("To Give"),
+    TO_RECEIVE("To Receive"),
+    SETTLED("Settled")
+}
+
+/**
+ * A person registered once in the app so transactions can be added directly under them
+ * without re-entering their name.
+ */
+data class RegisteredPerson(
+    val id: Long = 0L,
+    val userId: Long = AppConfig.DEFAULT_USER_ID,
+    val name: String,
+    val pendingToGive: BigDecimal = BigDecimal.ZERO,
+    val pendingToReceive: BigDecimal = BigDecimal.ZERO,
+    val pendingCount: Int = 0
+) {
+    /** Positive = they owe you; Negative = you owe them; Zero = settled. */
+    val netBalance: BigDecimal
+        get() = pendingToReceive.subtract(pendingToGive)
+}
+
 data class PersonLedgerEntry(
     val id: Long = 0L,
     val userId: Long = AppConfig.DEFAULT_USER_ID,
+    val personId: Long = 0L,
     val personName: String,
     val direction: PersonDirection,
     val amount: BigDecimal,
     val note: String = "",
+    val isSettled: Boolean = false,
+    val settledAtMillis: Long = 0L,
     val timestampMillis: Long = System.currentTimeMillis()
 )
 
+/**
+ * Summary of active (unsettled) To Give and To Receive totals for the People Pie Chart.
+ */
 data class PersonLedgerSummary(
     val totalToGive: BigDecimal,
     val totalToReceive: BigDecimal,

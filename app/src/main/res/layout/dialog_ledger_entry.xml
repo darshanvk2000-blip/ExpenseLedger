@@ -50,8 +50,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:hint="@string/hint_amount"
-            app:helperText="@string/helper_amount">
+            android:hint="@string/hint_amount">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etAmount"

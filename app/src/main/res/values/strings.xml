@@ -12,9 +12,8 @@
     <string name="net_balance">Net Balance</string>
     <string name="combined_total">Combined Total</string>
 
-    <string name="analytics_overview_title">Expenses vs Revenue Overview</string>
-    <string name="growth_graph_title">Revenue vs Expenses Growth</string>
-    <string name="growth_graph_subtitle">X-axis: Total Expenses • Y-axis: Total Revenue (grows with entries)</string>
+    <string name="analytics_overview_title">Expenses vs Revenue</string>
+    <string name="cashflow_chart_title">Monthly Cashflow</string>
 
     <string name="hint_period_filter">Period</string>
     <string name="hint_filter">Filter</string>
@@ -25,41 +24,42 @@
     <string name="edit_expense">Edit Expense</string>
     <string name="edit_revenue">Edit Revenue</string>
 
-    <string name="hint_title">Title (e.g., Rent, Salary)</string>
+    <string name="hint_title">Title</string>
     <string name="hint_category">Category</string>
-    <string name="hint_amount">Amount (up to 11 digits)</string>
-    <string name="helper_amount">Supports up to 11 digits (max 99,999,999,999.99)</string>
-    <string name="hint_note">Note (optional)</string>
+    <string name="hint_amount">Amount</string>
+    <string name="hint_note">Note</string>
 
-    <string name="empty_expenses">No expenses yet.\nTap + to record an expense.</string>
-    <string name="empty_revenue">No revenue yet.\nTap + to record revenue.</string>
-    <string name="empty_chart">Add expenses or revenue to view analytics.</string>
+    <string name="empty_expenses">No expenses</string>
+    <string name="empty_revenue">No revenue</string>
 
-    <string name="people_chart_title">People Balances (To Give vs To Receive)</string>
-    <string name="people_list_title">People List</string>
+    <string name="people_chart_title">Get vs Give</string>
+    <string name="registered_people_title">People</string>
+    <string name="people_transactions_title">Ledger</string>
+    <string name="action_register_person">+ Register</string>
+    <string name="register_person_title">Register Person</string>
     <string name="label_to_give">To Give</string>
     <string name="label_to_receive">To Receive</string>
-    <string name="add_person">Add Person</string>
-    <string name="edit_person">Edit Person</string>
-    <string name="hint_person_name">Person Name</string>
+    <string name="label_settled">Settled</string>
+    <string name="action_settle">Settle</string>
+    <string name="add_person_entry">Add Entry</string>
+    <string name="hint_person_name">Name</string>
+    <string name="hint_select_person">Person</string>
     <string name="hint_person_direction">Type</string>
-    <string name="empty_people">No people added yet.\nTap + to record money to give or receive.</string>
+    <string name="empty_people">No entries</string>
 
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_delete">Delete</string>
-    <string name="action_close">Close</string>
     <string name="confirm_delete_title">Delete Entry</string>
-    <string name="confirm_delete_message">Remove this ledger entry permanently?</string>
+    <string name="confirm_delete_message">Remove this entry permanently?</string>
 
-    <string name="profile_title">Profile &amp; Appearance</string>
-    <string name="profile_subtitle">Customize your profile photo, name, currency, app theme, and top-right panel colour.</string>
+    <string name="profile_title">Profile</string>
     <string name="hint_profile_name">Display Name</string>
-    <string name="hint_profile_email">Email (optional)</string>
+    <string name="hint_profile_email">Email</string>
     <string name="hint_profile_currency">Currency</string>
     <string name="hint_profile_theme">App Colour Theme</string>
     <string name="hint_profile_panel_color">Top-Right Panel Colour</string>
-    <string name="action_choose_photo">Choose Photo</string>
+    <string name="action_choose_photo">Photo</string>
     <string name="action_remove_photo">Remove</string>
-    <string name="photo_load_error">Could not load the selected image.</string>
+    <string name="photo_load_error">Could not load image</string>
 </resources>

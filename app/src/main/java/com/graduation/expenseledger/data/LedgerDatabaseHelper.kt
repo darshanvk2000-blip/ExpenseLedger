@@ -9,9 +9,8 @@ import com.graduation.expenseledger.config.PanelColorOption
 import com.graduation.expenseledger.config.ThemeOption
 
 /**
- * Local SQLite database storing ledger entries, user profiles, peer-to-peer dues,
- * and internet-synced quotes.
- * Amounts are stored as exact decimal TEXT values so 11-digit numbers never suffer float drift.
+ * Local SQLite database storing ledger entries, user profiles, registered people,
+ * settleable peer-to-peer transactions, and internet-synced quotes.
  */
 class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
     context,
@@ -63,6 +62,7 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
         )
 
         createSyncedQuotesTable(db)
+        createPeopleTable(db)
         createPersonTransactionsTable(db)
         seedDefaultProfile(db)
     }
@@ -88,6 +88,78 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
         if (oldVersion < 4) {
             createPersonTransactionsTable(db)
         }
+        if (oldVersion < 5) {
+            createPeopleTable(db)
+            addColumnIfMissing(db, TABLE_PERSON_TRANSACTIONS, COL_PERSON_REF_ID, "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(db, TABLE_PERSON_TRANSACTIONS, COL_PERSON_IS_SETTLED, "INTEGER NOT NULL DEFAULT 0")
+            addColumnIfMissing(db, TABLE_PERSON_TRANSACTIONS, COL_PERSON_SETTLED_AT, "INTEGER NOT NULL DEFAULT 0")
+            migrateExistingPersonNamesToRegistry(db)
+        }
+    }
+
+    private fun addColumnIfMissing(
+        db: SQLiteDatabase,
+        table: String,
+        column: String,
+        definition: String
+    ) {
+        val cursor = db.rawQuery("PRAGMA table_info($table)", null)
+        var exists = false
+        cursor.use {
+            val nameIdx = it.getColumnIndex("name")
+            while (it.moveToNext()) {
+                if (nameIdx >= 0 && it.getString(nameIdx) == column) {
+                    exists = true
+                    break
+                }
+            }
+        }
+        if (!exists) {
+            db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
+        }
+    }
+
+    private fun migrateExistingPersonNamesToRegistry(db: SQLiteDatabase) {
+        val cursor = db.rawQuery(
+            "SELECT DISTINCT $COL_PERSON_USER_ID, $COL_PERSON_NAME FROM $TABLE_PERSON_TRANSACTIONS WHERE $COL_PERSON_REF_ID = 0",
+            null
+        )
+        val pairs = mutableListOf<Pair<Long, String>>()
+        cursor.use {
+            while (it.moveToNext()) {
+                pairs.add(it.getLong(0) to it.getString(1))
+            }
+        }
+        val now = System.currentTimeMillis()
+        for ((userId, rawName) in pairs) {
+            val cleanName = rawName.trim()
+            if (cleanName.isEmpty()) continue
+            val values = ContentValues().apply {
+                put(COL_PEOPLE_USER_ID, userId)
+                put(COL_PEOPLE_NAME, cleanName)
+                put(COL_PEOPLE_CREATED_AT, now)
+            }
+            val personId = db.insertWithOnConflict(
+                TABLE_PEOPLE,
+                null,
+                values,
+                SQLiteDatabase.CONFLICT_IGNORE
+            )
+            val resolvedId = if (personId > 0) {
+                personId
+            } else {
+                db.rawQuery(
+                    "SELECT $COL_PEOPLE_ID FROM $TABLE_PEOPLE WHERE $COL_PEOPLE_USER_ID = ? AND LOWER($COL_PEOPLE_NAME) = LOWER(?)",
+                    arrayOf(userId.toString(), cleanName)
+                ).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+            }
+            if (resolvedId > 0) {
+                db.execSQL(
+                    "UPDATE $TABLE_PERSON_TRANSACTIONS SET $COL_PERSON_REF_ID = ? WHERE $COL_PERSON_USER_ID = ? AND $COL_PERSON_NAME = ?",
+                    arrayOf(resolvedId, userId, rawName)
+                )
+            }
+        }
     }
 
     private fun createSyncedQuotesTable(db: SQLiteDatabase) {
@@ -103,16 +175,36 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
         )
     }
 
+    private fun createPeopleTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_PEOPLE (
+                $COL_PEOPLE_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                $COL_PEOPLE_USER_ID INTEGER NOT NULL DEFAULT ${AppConfig.DEFAULT_USER_ID},
+                $COL_PEOPLE_NAME TEXT NOT NULL,
+                $COL_PEOPLE_CREATED_AT INTEGER NOT NULL,
+                FOREIGN KEY ($COL_PEOPLE_USER_ID) REFERENCES $TABLE_USER_PROFILES($COL_PROFILE_ID)
+            )
+            """.trimIndent()
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_people_user_name ON $TABLE_PEOPLE ($COL_PEOPLE_USER_ID, $COL_PEOPLE_NAME COLLATE NOCASE)"
+        )
+    }
+
     private fun createPersonTransactionsTable(db: SQLiteDatabase) {
         db.execSQL(
             """
             CREATE TABLE IF NOT EXISTS $TABLE_PERSON_TRANSACTIONS (
                 $COL_PERSON_ID INTEGER PRIMARY KEY AUTOINCREMENT,
                 $COL_PERSON_USER_ID INTEGER NOT NULL DEFAULT ${AppConfig.DEFAULT_USER_ID},
+                $COL_PERSON_REF_ID INTEGER NOT NULL DEFAULT 0,
                 $COL_PERSON_NAME TEXT NOT NULL,
                 $COL_PERSON_DIRECTION TEXT NOT NULL,
                 $COL_PERSON_AMOUNT TEXT NOT NULL,
                 $COL_PERSON_NOTE TEXT NOT NULL DEFAULT '',
+                $COL_PERSON_IS_SETTLED INTEGER NOT NULL DEFAULT 0,
+                $COL_PERSON_SETTLED_AT INTEGER NOT NULL DEFAULT 0,
                 $COL_PERSON_TIMESTAMP INTEGER NOT NULL,
                 FOREIGN KEY ($COL_PERSON_USER_ID) REFERENCES $TABLE_USER_PROFILES($COL_PROFILE_ID)
             )
@@ -145,7 +237,7 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DATABASE_NAME = "expense_ledger.db"
-        const val DATABASE_VERSION = 4
+        const val DATABASE_VERSION = 5
 
         const val TABLE_USER_PROFILES = "user_profiles"
         const val COL_PROFILE_ID = "id"
@@ -174,13 +266,22 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
         const val COL_QUOTE_AUTHOR = "author"
         const val COL_QUOTE_FETCHED_AT = "fetched_at"
 
+        const val TABLE_PEOPLE = "people"
+        const val COL_PEOPLE_ID = "id"
+        const val COL_PEOPLE_USER_ID = "user_id"
+        const val COL_PEOPLE_NAME = "name"
+        const val COL_PEOPLE_CREATED_AT = "created_at"
+
         const val TABLE_PERSON_TRANSACTIONS = "person_transactions"
         const val COL_PERSON_ID = "id"
         const val COL_PERSON_USER_ID = "user_id"
+        const val COL_PERSON_REF_ID = "person_id"
         const val COL_PERSON_NAME = "person_name"
         const val COL_PERSON_DIRECTION = "direction"
         const val COL_PERSON_AMOUNT = "amount"
         const val COL_PERSON_NOTE = "note"
+        const val COL_PERSON_IS_SETTLED = "is_settled"
+        const val COL_PERSON_SETTLED_AT = "settled_at"
         const val COL_PERSON_TIMESTAMP = "timestamp"
     }
 }

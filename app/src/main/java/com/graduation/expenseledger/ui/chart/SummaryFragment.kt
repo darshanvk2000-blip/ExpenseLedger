@@ -9,12 +9,17 @@ import androidx.fragment.app.Fragment
 import com.graduation.expenseledger.R
 import com.graduation.expenseledger.data.LedgerRepository
 import com.graduation.expenseledger.databinding.FragmentSummaryBinding
+import com.graduation.expenseledger.model.HealthStatus
 import com.graduation.expenseledger.util.AmountFormatter
+import com.graduation.expenseledger.util.ThemeManager
 import java.math.BigDecimal
+import java.util.Locale
 
 /**
- * Third ledger portion: Pie Chart displaying Total Expenses and Total Revenue
- * on the basis of BOTH percentage and exact total amount.
+ * Analytics screen displaying:
+ * 1) Expenses vs Revenue distribution (percentage + exact total amount)
+ * 2) Net Balance & Combined Total
+ * 3) Monthly Cashflow bar chart + diagnostic insights showing overspent months & top expense drain
  */
 class SummaryFragment : Fragment() {
 
@@ -55,15 +60,12 @@ class SummaryFragment : Fragment() {
             revenuePercent = summary.revenuePercentage,
             hasData = summary.hasData
         )
-        binding.tvChartEmptyHint.visibility = if (summary.hasData) View.GONE else View.VISIBLE
 
         binding.tvExpensePercent.text = AmountFormatter.formatPercentage(summary.expensePercentage)
         binding.tvExpenseTotal.text = AmountFormatter.formatAmount(summary.totalExpenses, currency)
-        binding.tvExpenseCount.text = formatEntryCount(summary.expenseCount)
 
         binding.tvRevenuePercent.text = AmountFormatter.formatPercentage(summary.revenuePercentage)
         binding.tvRevenueTotal.text = AmountFormatter.formatAmount(summary.totalRevenue, currency)
-        binding.tvRevenueCount.text = formatEntryCount(summary.revenueCount)
 
         binding.tvNetBalance.text = AmountFormatter.formatAmount(
             amount = summary.netBalance,
@@ -76,27 +78,72 @@ class SummaryFragment : Fragment() {
             summary.netBalance.compareTo(BigDecimal.ZERO) < 0 ->
                 ContextCompat.getColor(requireContext(), R.color.expense_accent)
             else ->
-                com.graduation.expenseledger.util.ThemeManager.resolveColor(
-                    requireContext(),
-                    R.attr.appTextPrimary
-                )
+                ThemeManager.resolveColor(requireContext(), R.attr.appTextPrimary)
         }
         binding.tvNetBalance.setTextColor(balanceColor)
-
         binding.tvCombinedTotal.text = AmountFormatter.formatAmount(summary.grandTotal, currency)
 
-        val growthPoints = repository.getGrowthSeries(profile.id)
-        binding.growthGraphView.setData(growthPoints, currency)
-        val totalEntries = summary.expenseCount + summary.revenueCount
-        binding.tvGrowthSummary.text = if (totalEntries == 0) {
-            "0 entries plotted"
-        } else {
-            "$totalEntries cumulative steps • X: ${AmountFormatter.formatAmount(summary.totalExpenses, currency)} • Y: ${AmountFormatter.formatAmount(summary.totalRevenue, currency)}"
-        }
-    }
+        // Monthly Cashflow & Overspending Diagnostics
+        val diagnostic = repository.getFinancialDiagnostic(profile.id)
+        binding.cashflowChartView.setData(diagnostic.monthlyBars, currency)
 
-    private fun formatEntryCount(count: Int): String {
-        return if (count == 1) "1 entry" else "$count entries"
+        if (diagnostic.healthStatus == HealthStatus.NO_DATA) {
+            binding.dividerDiagnostics.visibility = View.GONE
+            binding.tvHealthStatus.visibility = View.GONE
+            binding.tvTopDrain.visibility = View.GONE
+            binding.tvOverspentMonth.visibility = View.GONE
+            return
+        }
+
+        binding.dividerDiagnostics.visibility = View.VISIBLE
+        binding.tvHealthStatus.visibility = View.VISIBLE
+
+        when (diagnostic.healthStatus) {
+            HealthStatus.DEFICIT -> {
+                val deficit = diagnostic.totalExpenses.subtract(diagnostic.totalRevenue)
+                val burnStr = String.format(Locale.US, "%.0f%%", diagnostic.burnRatePercent)
+                binding.tvHealthStatus.text =
+                    "Deficit: Spending exceeds revenue by ${AmountFormatter.formatAmount(deficit, currency)} ($burnStr burn)"
+                binding.tvHealthStatus.setTextColor(
+                    ContextCompat.getColor(requireContext(), R.color.expense_accent)
+                )
+            }
+            HealthStatus.CAUTION -> {
+                val burnStr = String.format(Locale.US, "%.1f%%", diagnostic.burnRatePercent)
+                binding.tvHealthStatus.text =
+                    "Watch out: Spending uses $burnStr of revenue"
+                binding.tvHealthStatus.setTextColor(
+                    ContextCompat.getColor(requireContext(), R.color.people_give_accent)
+                )
+            }
+            HealthStatus.HEALTHY -> {
+                val savedPct = (100.0 - diagnostic.burnRatePercent).coerceAtLeast(0.0)
+                val savedStr = String.format(Locale.US, "%.1f%%", savedPct)
+                binding.tvHealthStatus.text = "Healthy: Saving $savedStr of revenue"
+                binding.tvHealthStatus.setTextColor(
+                    ContextCompat.getColor(requireContext(), R.color.revenue_accent)
+                )
+            }
+            HealthStatus.NO_DATA -> Unit
+        }
+
+        val topDrain = diagnostic.topExpenseCategory
+        if (topDrain != null) {
+            binding.tvTopDrain.visibility = View.VISIBLE
+            binding.tvTopDrain.text =
+                "Biggest drain: ${topDrain.category} (${AmountFormatter.formatPercentage(topDrain.percentageOfExpenses)} • ${AmountFormatter.formatAmount(topDrain.amount, currency)})"
+        } else {
+            binding.tvTopDrain.visibility = View.GONE
+        }
+
+        val worstMonth = diagnostic.worstDeficitMonth
+        if (worstMonth != null) {
+            binding.tvOverspentMonth.visibility = View.VISIBLE
+            binding.tvOverspentMonth.text =
+                "Overspent in ${worstMonth.shortLabel} ${worstMonth.year} (${AmountFormatter.formatAmount(worstMonth.net, currency)})"
+        } else {
+            binding.tvOverspentMonth.visibility = View.GONE
+        }
     }
 
     override fun onDestroyView() {

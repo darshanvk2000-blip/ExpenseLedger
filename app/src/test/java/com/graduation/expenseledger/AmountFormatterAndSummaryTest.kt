@@ -135,44 +135,83 @@ class AmountFormatterAndSummaryTest {
     }
 
     @Test
-    fun growthSeriesAccumulatesExpensesOnXAndRevenueOnYChronologically() {
+    fun registeredPersonNetBalanceReflectsReceiveMinusGive() {
+        val person = com.graduation.expenseledger.model.RegisteredPerson(
+            id = 1L,
+            name = "Rahul",
+            pendingToGive = BigDecimal("1500.00"),
+            pendingToReceive = BigDecimal("4000.00"),
+            pendingCount = 2
+        )
+        assertEquals(BigDecimal("2500.00"), person.netBalance)
+    }
+
+    @Test
+    fun cashflowDiagnosticIdentifiesOverspendingMonthAndTopDrainCategory() {
+        val tz = java.util.TimeZone.getTimeZone("UTC")
+        val now = java.util.Calendar.getInstance(tz).apply {
+            set(2026, java.util.Calendar.DECEMBER, 23, 12, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val novDate = java.util.Calendar.getInstance(tz).apply {
+            set(2026, java.util.Calendar.NOVEMBER, 10, 12, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        val decDate = java.util.Calendar.getInstance(tz).apply {
+            set(2026, java.util.Calendar.DECEMBER, 5, 12, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
         val entries = listOf(
             com.graduation.expenseledger.model.LedgerEntry(
                 id = 1,
-                type = com.graduation.expenseledger.model.LedgerType.EXPENSE,
-                title = "Rent",
-                category = "Rent",
-                amount = BigDecimal("1000.00"),
-                timestampMillis = 1000L
+                type = com.graduation.expenseledger.model.LedgerType.REVENUE,
+                title = "Nov Freelance",
+                category = "Freelance",
+                amount = BigDecimal("2000.00"),
+                timestampMillis = novDate
             ),
             com.graduation.expenseledger.model.LedgerEntry(
                 id = 2,
-                type = com.graduation.expenseledger.model.LedgerType.REVENUE,
-                title = "Salary",
-                category = "Salary",
+                type = com.graduation.expenseledger.model.LedgerType.EXPENSE,
+                title = "Nov Rent",
+                category = "Rent",
                 amount = BigDecimal("5000.00"),
-                timestampMillis = 2000L
+                timestampMillis = novDate
             ),
             com.graduation.expenseledger.model.LedgerEntry(
                 id = 3,
+                type = com.graduation.expenseledger.model.LedgerType.REVENUE,
+                title = "Dec Salary",
+                category = "Salary",
+                amount = BigDecimal("1000.00"),
+                timestampMillis = decDate
+            ),
+            com.graduation.expenseledger.model.LedgerEntry(
+                id = 4,
                 type = com.graduation.expenseledger.model.LedgerType.EXPENSE,
-                title = "Food",
+                title = "Dec Food",
                 category = "Food",
-                amount = BigDecimal("500.00"),
-                timestampMillis = 3000L
+                amount = BigDecimal("1000.00"),
+                timestampMillis = decDate
             )
         )
 
-        val points = com.graduation.expenseledger.model.GrowthSeriesBuilder.build(entries)
-        assertEquals(4, points.size) // origin + 3 steps
-        assertEquals(BigDecimal.ZERO, points[0].cumulativeExpenses)
-        assertEquals(BigDecimal.ZERO, points[0].cumulativeRevenue)
-        assertEquals(BigDecimal("1000.00"), points[1].cumulativeExpenses)
-        assertEquals(BigDecimal.ZERO, points[1].cumulativeRevenue)
-        assertEquals(BigDecimal("1000.00"), points[2].cumulativeExpenses)
-        assertEquals(BigDecimal("5000.00"), points[2].cumulativeRevenue)
-        assertEquals(BigDecimal("1500.00"), points[3].cumulativeExpenses)
-        assertEquals(BigDecimal("5000.00"), points[3].cumulativeRevenue)
+        val diagnostic = com.graduation.expenseledger.model.CashflowAnalyticsBuilder.build(
+            entries = entries,
+            monthsBack = 6,
+            nowMillis = now,
+            timeZone = tz
+        )
+
+        assertEquals(6, diagnostic.monthlyBars.size)
+        assertEquals(com.graduation.expenseledger.model.HealthStatus.DEFICIT, diagnostic.healthStatus)
+        assertEquals("Rent", diagnostic.topExpenseCategory?.category)
+        assertEquals(83.3, diagnostic.topExpenseCategory?.percentageOfExpenses ?: 0.0, 0.2)
+        assertEquals("Nov", diagnostic.worstDeficitMonth?.shortLabel)
+        assertEquals(BigDecimal("-3000.00"), diagnostic.worstDeficitMonth?.net)
     }
 
     @Test

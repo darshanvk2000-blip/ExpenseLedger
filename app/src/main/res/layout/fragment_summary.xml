@@ -34,26 +34,15 @@
                     android:layout_height="wrap_content"
                     android:text="@string/analytics_overview_title"
                     android:textColor="?attr/appTextPrimary"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <com.graduation.expenseledger.ui.chart.PieChartView
                     android:id="@+id/pieChartView"
-                    android:layout_width="210dp"
-                    android:layout_height="210dp"
-                    android:layout_marginTop="14dp"
-                    android:layout_marginBottom="8dp" />
-
-                <TextView
-                    android:id="@+id/tvChartEmptyHint"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:paddingTop="4dp"
-                    android:text="@string/empty_chart"
-                    android:textColor="?attr/appTextSecondary"
-                    android:textSize="13sp"
-                    android:visibility="gone" />
+                    android:layout_width="200dp"
+                    android:layout_height="200dp"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="4dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -61,7 +50,7 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             app:cardBackgroundColor="?attr/appCardBackground"
             app:cardCornerRadius="12dp"
             app:cardElevation="0dp"
@@ -72,7 +61,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="14dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -81,9 +70,8 @@
                     android:orientation="horizontal">
 
                     <View
-                        android:id="@+id/dotExpense"
-                        android:layout_width="12dp"
-                        android:layout_height="12dp"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
                         android:background="@drawable/shape_dot"
                         android:backgroundTint="@color/expense_accent" />
 
@@ -116,7 +104,7 @@
                     android:id="@+id/tvExpenseTotal"
                     android:layout_width="match_parent"
                     android:layout_height="32dp"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="6dp"
                     android:gravity="center_vertical"
                     android:maxLines="1"
                     android:text="₹0.00"
@@ -126,15 +114,6 @@
                     app:autoSizeMinTextSize="13sp"
                     app:autoSizeStepGranularity="1sp"
                     app:autoSizeTextType="uniform" />
-
-                <TextView
-                    android:id="@+id/tvExpenseCount"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="0 entries"
-                    android:textColor="?attr/appTextSecondary"
-                    android:textSize="12sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -153,7 +132,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="14dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -162,9 +141,8 @@
                     android:orientation="horizontal">
 
                     <View
-                        android:id="@+id/dotRevenue"
-                        android:layout_width="12dp"
-                        android:layout_height="12dp"
+                        android:layout_width="11dp"
+                        android:layout_height="11dp"
                         android:background="@drawable/shape_dot"
                         android:backgroundTint="@color/revenue_accent" />
 
@@ -197,7 +175,7 @@
                     android:id="@+id/tvRevenueTotal"
                     android:layout_width="match_parent"
                     android:layout_height="32dp"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="6dp"
                     android:gravity="center_vertical"
                     android:maxLines="1"
                     android:text="₹0.00"
@@ -207,15 +185,6 @@
                     app:autoSizeMinTextSize="13sp"
                     app:autoSizeStepGranularity="1sp"
                     app:autoSizeTextType="uniform" />
-
-                <TextView
-                    android:id="@+id/tvRevenueCount"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="0 entries"
-                    android:textColor="?attr/appTextSecondary"
-                    android:textSize="12sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -234,7 +203,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="14dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -262,8 +231,8 @@
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:layout_marginTop="10dp"
-                    android:layout_marginBottom="10dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="8dp"
                     android:background="?attr/appCardStroke" />
 
                 <TextView
@@ -290,7 +259,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- LAST CARD IN THE LIST: Growing Revenue (Y) vs Expenses (X) Graph -->
+        <!-- LAST CARD: Monthly Cashflow & Overspending Diagnostic -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -306,37 +275,95 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="14dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/growth_graph_title"
-                    android:textColor="?attr/appTextPrimary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="@string/growth_graph_subtitle"
-                    android:textColor="?attr/appTextSecondary"
-                    android:textSize="11sp" />
-
-                <com.graduation.expenseledger.ui.chart.GrowthGraphView
-                    android:id="@+id/growthGraphView"
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="230dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/cashflow_chart_title"
+                        android:textColor="?attr/appTextPrimary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <View
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:background="@drawable/shape_dot"
+                        android:backgroundTint="@color/revenue_accent" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginEnd="10dp"
+                        android:text="@string/nav_revenue"
+                        android:textColor="?attr/appTextSecondary"
+                        android:textSize="11sp" />
+
+                    <View
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:background="@drawable/shape_dot"
+                        android:backgroundTint="@color/expense_accent" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:text="@string/nav_expenses"
+                        android:textColor="?attr/appTextSecondary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <com.graduation.expenseledger.ui.chart.CashflowChartView
+                    android:id="@+id/cashflowChartView"
+                    android:layout_width="match_parent"
+                    android:layout_height="200dp"
                     android:layout_marginTop="12dp" />
 
+                <View
+                    android:id="@+id/dividerDiagnostics"
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="10dp"
+                    android:background="?attr/appCardStroke"
+                    android:visibility="gone" />
+
+                <!-- Actionable Financial Health & "What Went Wrong" Indicators -->
                 <TextView
-                    android:id="@+id/tvGrowthSummary"
+                    android:id="@+id/tvHealthStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:textColor="?attr/appTextSecondary"
-                    android:textSize="11sp" />
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/tvTopDrain"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="?attr/appTextPrimary"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/tvOverspentMonth"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/expense_accent"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

@@ -1,29 +1,28 @@
 # Expense Ledger (Android Graduation Project)
 
-A minimal, modular Android application built in **Kotlin** with **Material 3** and local **SQLite** storage for tracking expenses, revenue, peer-to-peer balances (To Give / To Receive), visual analytics, and automatic motivational quotes.
+A minimal, modular Android application built in **Kotlin** with **Material 3** and local **SQLite** storage for tracking expenses, revenue, peer-to-peer balances (with registered contacts and settlement), cashflow diagnostics, and automatic motivational quotes.
 
 ## Core Features
 
-1. **Expenses Ledger**
-   - Supports amounts up to **11 integer digits** (`99,999,999,999.99`) with exact `BigDecimal` math and `TEXT` decimal storage.
-   - Displays **Monthly** totals by default, with a dropdown filter (**Monthly**, **Weekly**, **Yearly**, **All Time**) to inspect spending across periods, plus a date picker defaulting to the current month.
-2. **Revenue Ledger**
-   - Dedicated tab for incoming revenue with the same 11-digit precision and **Monthly** (default) / **Weekly** / **Yearly** / **All Time** period filter dropdown.
-3. **People (To Give / To Receive) — Separate Session**
-   - Track people you owe money to (**To Give**) and people who owe you money (**To Receive**) with 11-digit precision and filterable list.
-   - Includes its own dedicated **Pie Chart** comparing To Give vs To Receive by both percentage and exact total amount.
-4. **Analytics (formerly Pie Chart)**
-   - **Expenses vs Revenue Overview** chart + exact percentage, total amount, Net Balance, and Combined Total breakdown cards.
-   - **Revenue vs Expenses Growth Graph** (last item in Analytics): custom XY graph where the **X-axis** represents cumulative **Total Expenses** and the **Y-axis** represents cumulative **Total Revenue**, growing dynamically with every entry added.
-5. **Distinct Top-Right Profile & 100,000 Motivational Quotes Panel**
-   - **100,000 Motivational Quotes** packaged in compressed app asset shards (`assets/quotes/`) + `AndroidManifest.xml` `<meta-data>`, paired with silent automatic background internet downloads on every app access (strictly read-only for the end user).
-   - **Always-Visible User Name & Profile Picture** with **8 independent top-right panel colours**, **5 main app colour themes**, **local profile photo picker**, and **18 selectable world currencies**.
+1. **Expenses & Revenue Ledgers**
+   - Supports up to **11 integer digits** (`99,999,999,999.99`) using exact `BigDecimal` math.
+   - Displays **Monthly** totals by default with a **Period** dropdown (**Monthly**, **Weekly**, **Yearly**, **All Time**) and date picker.
+2. **People (Get vs Give) — Registered Contacts & One-Tap Settle**
+   - Register people once (`+ Register`), tap any registered person to view their scoped balance & pie chart, and add To Give / To Receive entries directly under them without re-typing their name.
+   - Keeps the active **Get vs Give Pie Chart** live alongside a clear **Net Balance** summary (`You'll receive` / `You owe` / `All settled up`).
+   - One-tap **Settle** button on every active People entry immediately marks it settled and updates balances and the pie chart.
+3. **Analytics & Monthly Cashflow Diagnostics**
+   - **Expenses vs Revenue** overview pie chart + percentage, exact total amount, Net Balance, and Combined Total.
+   - **Monthly Cashflow** grouped bar chart (last 6 months of Revenue vs Expenses) highlighting overspent/deficit months in red, paired with automated diagnostic insights (**Deficit / Burn Rate**, **Biggest Expense Drain Category**, and **Worst Overspent Month**) so users immediately spot what went wrong.
+4. **Compact Header, Profile & 100,000 Silent Motivational Quotes**
+   - Clean, short header with an empty top-left corner and a distinct, independently coloured top-right panel showing a compact read-only motivational quote and circular profile avatar (tap avatar to view your Display Name and customize profile photo, currency, app theme, and top-right panel colour).
+   - 100,000 packaged motivational quotes (`assets/quotes/`) + silent automatic background internet downloads on every app access.
 
 ---
 
 ## Pre-Built APK
 
-- `dist/ExpenseLedger-v1.3.0.apk` (Android 7.0 / API 24+)
+- `dist/ExpenseLedger-v1.4.0.apk` (Android 7.0 / API 24+)
 
 ---
 

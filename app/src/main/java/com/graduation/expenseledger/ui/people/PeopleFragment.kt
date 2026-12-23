@@ -8,21 +8,29 @@ import android.widget.ArrayAdapter
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.graduation.expenseledger.R
 import com.graduation.expenseledger.config.AppConfig
 import com.graduation.expenseledger.data.LedgerRepository
 import com.graduation.expenseledger.databinding.DialogPersonEntryBinding
+import com.graduation.expenseledger.databinding.DialogRegisterPersonBinding
 import com.graduation.expenseledger.databinding.FragmentPeopleBinding
+import com.graduation.expenseledger.model.PeopleFilterMode
 import com.graduation.expenseledger.model.PersonDirection
 import com.graduation.expenseledger.model.PersonLedgerEntry
+import com.graduation.expenseledger.model.RegisteredPerson
 import com.graduation.expenseledger.util.AmountFormatter
 import com.graduation.expenseledger.util.MaxDigitsInputFilter
+import com.graduation.expenseledger.util.ThemeManager
+import java.math.BigDecimal
 
 /**
- * Separate section for tracking people to whom the user has to give money ("To Give")
- * and people from whom the user is getting money back ("To Receive"),
- * complete with its own dedicated Pie Chart showing percentages and total amounts.
+ * People section:
+ * 1) Register people once via "+ Register".
+ * 2) Select a registered person chip to inspect their pie chart/net balance and add entries
+ *    directly under them without re-typing their name.
+ * 3) Tap "Settle" on any active entry to mark it settled and update balances & pie chart live.
  */
 class PeopleFragment : Fragment() {
 
@@ -32,7 +40,9 @@ class PeopleFragment : Fragment() {
     private lateinit var repository: LedgerRepository
     private lateinit var adapter: PersonAdapter
 
-    private var activeFilter: PersonDirection? = null // null = All
+    private var registeredPeople: List<RegisteredPerson> = emptyList()
+    private var selectedPersonId: Long? = null // null = All registered people
+    private var filterMode: PeopleFilterMode = PeopleFilterMode.ACTIVE
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -55,13 +65,21 @@ class PeopleFragment : Fragment() {
         setupFilterDropdown()
 
         adapter = PersonAdapter(
-            onItemClick = { entry -> showPersonDialog(entry) },
+            onItemClick = { entry -> showAddOrEditEntryDialog(entry) },
+            onSettleClick = { entry -> settleEntry(entry) },
             onDeleteClick = { entry -> confirmDelete(entry) }
         )
         binding.rvPeople.layoutManager = LinearLayoutManager(requireContext())
         binding.rvPeople.adapter = adapter
 
-        binding.fabAddPerson.setOnClickListener { showPersonDialog(null) }
+        binding.btnRegisterPerson.setOnClickListener { showRegisterPersonDialog() }
+        binding.fabAddPerson.setOnClickListener {
+            if (registeredPeople.isEmpty()) {
+                showRegisterPersonDialog(openEntryAfterRegister = true)
+            } else {
+                showAddOrEditEntryDialog(null)
+            }
+        }
 
         refreshData()
     }
@@ -72,20 +90,16 @@ class PeopleFragment : Fragment() {
     }
 
     private fun setupFilterDropdown() {
-        val options = listOf("All People", "To Give", "To Receive")
+        val modes = PeopleFilterMode.entries
         val filterAdapter = ArrayAdapter(
             requireContext(),
             android.R.layout.simple_dropdown_item_1line,
-            options
+            modes.map { it.displayLabel }
         )
         binding.actvPeopleFilter.setAdapter(filterAdapter)
-        binding.actvPeopleFilter.setText(options[0], false)
+        binding.actvPeopleFilter.setText(filterMode.displayLabel, false)
         binding.actvPeopleFilter.setOnItemClickListener { _, _, position, _ ->
-            activeFilter = when (position) {
-                1 -> PersonDirection.TO_GIVE
-                2 -> PersonDirection.TO_RECEIVE
-                else -> null
-            }
+            filterMode = modes[position]
             refreshData()
         }
     }
@@ -95,8 +109,19 @@ class PeopleFragment : Fragment() {
 
         val profile = repository.getActiveProfile()
         val currency = profile.currencySymbol
-        val summary = repository.getPersonSummary(profile.id)
-        val entries = repository.getPersonEntries(profile.id, activeFilter)
+
+        registeredPeople = repository.getRegisteredPeople(profile.id)
+        if (selectedPersonId != null && registeredPeople.none { it.id == selectedPersonId }) {
+            selectedPersonId = null
+        }
+
+        renderPeopleChips(currency)
+
+        val selectedPerson = registeredPeople.firstOrNull { it.id == selectedPersonId }
+        binding.tvPeopleScopeTitle.text = selectedPerson?.name ?: getString(R.string.people_chart_title)
+
+        val summary = repository.getPersonSummary(profile.id, selectedPersonId)
+        val entries = repository.getPersonEntries(profile.id, selectedPersonId, filterMode)
 
         binding.peoplePieChart.setData(
             expensePercent = summary.toGivePercentage,
@@ -110,25 +135,147 @@ class PeopleFragment : Fragment() {
         binding.tvToReceivePercent.text = AmountFormatter.formatPercentage(summary.toReceivePercentage)
         binding.tvToReceiveTotal.text = AmountFormatter.formatAmount(summary.totalToReceive, currency)
 
-        adapter.submitData(entries, currency)
+        // Clear, actionable net balance summary
+        val net = summary.netPersonBalance
+        when {
+            net.compareTo(BigDecimal.ZERO) > 0 -> {
+                binding.tvPeopleNetPosition.text =
+                    "Net: You'll receive ${AmountFormatter.formatAmount(net, currency)}"
+                binding.tvPeopleNetPosition.setTextColor(
+                    ContextCompat.getColor(requireContext(), R.color.people_receive_accent)
+                )
+            }
+            net.compareTo(BigDecimal.ZERO) < 0 -> {
+                binding.tvPeopleNetPosition.text =
+                    "Net: You owe ${AmountFormatter.formatAmount(net.abs(), currency)}"
+                binding.tvPeopleNetPosition.setTextColor(
+                    ContextCompat.getColor(requireContext(), R.color.people_give_accent)
+                )
+            }
+            else -> {
+                binding.tvPeopleNetPosition.text = "All settled up"
+                binding.tvPeopleNetPosition.setTextColor(
+                    ThemeManager.resolveColor(requireContext(), R.attr.appTextSecondary)
+                )
+            }
+        }
+
+        adapter.submitData(
+            newEntries = entries,
+            currency = currency,
+            showNameOnRows = selectedPersonId == null
+        )
         binding.tvPeopleEmpty.visibility = if (entries.isEmpty()) View.VISIBLE else View.GONE
         binding.rvPeople.visibility = if (entries.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun showPersonDialog(existingEntry: PersonLedgerEntry?) {
+    private fun renderPeopleChips(currency: String) {
+        val group = binding.chipGroupPeople
+        group.setOnCheckedStateChangeListener(null)
+        group.removeAllViews()
+
+        val allChipId = View.generateViewId()
+        val allChip = Chip(requireContext()).apply {
+            id = allChipId
+            text = "All"
+            isCheckable = true
+            isChecked = selectedPersonId == null
+            tag = null
+        }
+        group.addView(allChip)
+
+        for (person in registeredPeople) {
+            val net = person.netBalance
+            val suffix = when {
+                net.compareTo(BigDecimal.ZERO) > 0 -> " (+${AmountFormatter.formatAmount(net, currency)})"
+                net.compareTo(BigDecimal.ZERO) < 0 -> " (-${AmountFormatter.formatAmount(net.abs(), currency)})"
+                else -> ""
+            }
+            val chip = Chip(requireContext()).apply {
+                id = View.generateViewId()
+                text = "${person.name}$suffix"
+                isCheckable = true
+                isChecked = selectedPersonId == person.id
+                tag = person.id
+            }
+            group.addView(chip)
+        }
+
+        group.setOnCheckedStateChangeListener { chipGroup, checkedIds ->
+            val checkedId = checkedIds.firstOrNull()
+            val chip = if (checkedId != null) chipGroup.findViewById<Chip>(checkedId) else null
+            selectedPersonId = chip?.tag as? Long
+            refreshData()
+        }
+    }
+
+    private fun showRegisterPersonDialog(openEntryAfterRegister: Boolean = false) {
+        val dialogBinding = DialogRegisterPersonBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.register_person_title)
+            .setView(dialogBinding.root)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_save, null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = dialogBinding.etRegisterName.text?.toString()?.trim().orEmpty()
+                if (name.isEmpty()) {
+                    dialogBinding.tilRegisterName.error = "Name is required"
+                    return@setOnClickListener
+                }
+                val profile = repository.getActiveProfile()
+                val person = repository.registerPerson(name, profile.id)
+                selectedPersonId = person.id
+                refreshData()
+                dialog.dismiss()
+                if (openEntryAfterRegister) {
+                    showAddOrEditEntryDialog(null)
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showAddOrEditEntryDialog(existingEntry: PersonLedgerEntry?) {
         val dialogBinding = DialogPersonEntryBinding.inflate(layoutInflater)
         val directions = PersonDirection.entries
-        val directionLabels = directions.map { it.displayLabel }
-
         val dirAdapter = ArrayAdapter(
             requireContext(),
             android.R.layout.simple_dropdown_item_1line,
-            directionLabels
+            directions.map { it.displayLabel }
         )
         dialogBinding.actvPersonDirection.setAdapter(dirAdapter)
         dialogBinding.etPersonAmount.filters = arrayOf(
             MaxDigitsInputFilter(AppConfig.MAX_INTEGER_DIGITS, AppConfig.MAX_DECIMAL_DIGITS)
         )
+
+        val lockedPerson: RegisteredPerson? = when {
+            existingEntry != null -> registeredPeople.firstOrNull { it.id == existingEntry.personId }
+                ?: RegisteredPerson(id = existingEntry.personId, name = existingEntry.personName)
+            selectedPersonId != null -> registeredPeople.firstOrNull { it.id == selectedPersonId }
+            else -> null
+        }
+
+        var chosenPerson: RegisteredPerson? = lockedPerson ?: registeredPeople.firstOrNull()
+
+        if (lockedPerson != null) {
+            // Already under this registered person — hide person selector completely
+            dialogBinding.tilRegisteredPerson.visibility = View.GONE
+        } else {
+            dialogBinding.tilRegisteredPerson.visibility = View.VISIBLE
+            val peopleAdapter = ArrayAdapter(
+                requireContext(),
+                android.R.layout.simple_dropdown_item_1line,
+                registeredPeople.map { it.name }
+            )
+            dialogBinding.actvRegisteredPerson.setAdapter(peopleAdapter)
+            chosenPerson?.let { dialogBinding.actvRegisteredPerson.setText(it.name, false) }
+            dialogBinding.actvRegisteredPerson.setOnItemClickListener { _, _, position, _ ->
+                chosenPerson = registeredPeople[position]
+            }
+        }
 
         var selectedDirection = existingEntry?.direction ?: PersonDirection.TO_GIVE
         dialogBinding.actvPersonDirection.setText(selectedDirection.displayLabel, false)
@@ -137,12 +284,15 @@ class PeopleFragment : Fragment() {
         }
 
         if (existingEntry != null) {
-            dialogBinding.etPersonName.setText(existingEntry.personName)
             dialogBinding.etPersonAmount.setText(AmountFormatter.formatInputString(existingEntry.amount))
             dialogBinding.etPersonNote.setText(existingEntry.note)
         }
 
-        val dialogTitle = if (existingEntry == null) R.string.add_person else R.string.edit_person
+        val dialogTitle = when {
+            existingEntry != null -> "Edit • ${existingEntry.personName}"
+            lockedPerson != null -> "Add under ${lockedPerson.name}"
+            else -> getString(R.string.add_person_entry)
+        }
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(dialogTitle)
@@ -153,36 +303,33 @@ class PeopleFragment : Fragment() {
 
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val name = dialogBinding.etPersonName.text?.toString()?.trim().orEmpty()
-                val rawAmount = dialogBinding.etPersonAmount.text?.toString().orEmpty()
-                val note = dialogBinding.etPersonNote.text?.toString()?.trim().orEmpty()
-
-                var hasError = false
-                if (name.isEmpty()) {
-                    dialogBinding.tilPersonName.error = "Person name is required"
-                    hasError = true
+                val targetPerson = chosenPerson
+                if (targetPerson == null) {
+                    dialogBinding.tilRegisteredPerson.error = "Select a person"
+                    return@setOnClickListener
                 } else {
-                    dialogBinding.tilPersonName.error = null
+                    dialogBinding.tilRegisteredPerson.error = null
                 }
 
+                val rawAmount = dialogBinding.etPersonAmount.text?.toString().orEmpty()
                 val parsedAmount = AmountFormatter.parseAndValidate(rawAmount)
                 if (parsedAmount is AmountFormatter.ValidationResult.Invalid) {
                     dialogBinding.tilPersonAmount.error = parsedAmount.reason
-                    hasError = true
+                    return@setOnClickListener
                 } else {
                     dialogBinding.tilPersonAmount.error = null
                 }
 
-                if (hasError) return@setOnClickListener
-
                 val amount = (parsedAmount as AmountFormatter.ValidationResult.Valid).amount
+                val note = dialogBinding.etPersonNote.text?.toString()?.trim().orEmpty()
                 val profile = repository.getActiveProfile()
 
                 if (existingEntry == null) {
                     repository.insertPersonEntry(
                         PersonLedgerEntry(
                             userId = profile.id,
-                            personName = name,
+                            personId = targetPerson.id,
+                            personName = targetPerson.name,
                             direction = selectedDirection,
                             amount = amount,
                             note = note
@@ -191,7 +338,8 @@ class PeopleFragment : Fragment() {
                 } else {
                     repository.updatePersonEntry(
                         existingEntry.copy(
-                            personName = name,
+                            personId = targetPerson.id,
+                            personName = targetPerson.name,
                             direction = selectedDirection,
                             amount = amount,
                             note = note
@@ -207,10 +355,15 @@ class PeopleFragment : Fragment() {
         dialog.show()
     }
 
+    private fun settleEntry(entry: PersonLedgerEntry) {
+        repository.settlePersonEntry(entry.id)
+        refreshData()
+    }
+
     private fun confirmDelete(entry: PersonLedgerEntry) {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.confirm_delete_title)
-            .setMessage("Remove ${entry.personName} from the list?")
+            .setMessage(R.string.confirm_delete_message)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.action_delete) { _, _ ->
                 repository.deletePersonEntry(entry.id)

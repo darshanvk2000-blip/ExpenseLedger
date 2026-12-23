@@ -61,6 +61,7 @@ object ProfileDialogHelper {
 
         applyAvatarBitmap(AvatarStorage.loadCircularBitmap(currentProfile.avatarPath, avatarSizePx))
 
+        binding.tvProfileHeaderName.text = currentProfile.displayName.ifBlank { "Default User" }
         binding.etProfileName.setText(currentProfile.displayName)
         binding.etProfileEmail.setText(currentProfile.email)
 
