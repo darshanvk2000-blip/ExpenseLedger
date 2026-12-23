@@ -110,6 +110,7 @@ class LedgerRepository(context: Context) {
             put(LedgerDatabaseHelper.COL_CATEGORY, entry.category.trim())
             put(LedgerDatabaseHelper.COL_AMOUNT, entry.amount.toPlainString())
             put(LedgerDatabaseHelper.COL_NOTE, entry.note.trim())
+            put(LedgerDatabaseHelper.COL_RECEIPT_PATH, entry.receiptPath.trim())
             put(LedgerDatabaseHelper.COL_TIMESTAMP, entry.timestampMillis)
         }
         return db.insert(LedgerDatabaseHelper.TABLE_LEDGER_ENTRIES, null, values)
@@ -122,6 +123,7 @@ class LedgerRepository(context: Context) {
             put(LedgerDatabaseHelper.COL_CATEGORY, entry.category.trim())
             put(LedgerDatabaseHelper.COL_AMOUNT, entry.amount.toPlainString())
             put(LedgerDatabaseHelper.COL_NOTE, entry.note.trim())
+            put(LedgerDatabaseHelper.COL_RECEIPT_PATH, entry.receiptPath.trim())
             put(LedgerDatabaseHelper.COL_TIMESTAMP, entry.timestampMillis)
         }
         return db.update(
@@ -510,6 +512,8 @@ class LedgerRepository(context: Context) {
     }
 
     private fun readLedgerEntry(cursor: android.database.Cursor): LedgerEntry {
+        val receiptIdx = cursor.getColumnIndex(LedgerDatabaseHelper.COL_RECEIPT_PATH)
+        val receiptPath = if (receiptIdx >= 0) cursor.getString(receiptIdx).orEmpty() else ""
         return LedgerEntry(
             id = cursor.getLong(cursor.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_ID)),
             userId = cursor.getLong(cursor.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_USER_ID)),
@@ -522,6 +526,7 @@ class LedgerRepository(context: Context) {
                 cursor.getString(cursor.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_AMOUNT))
             ),
             note = cursor.getString(cursor.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_NOTE)),
+            receiptPath = receiptPath,
             timestampMillis = cursor.getLong(
                 cursor.getColumnIndexOrThrow(LedgerDatabaseHelper.COL_TIMESTAMP)
             )

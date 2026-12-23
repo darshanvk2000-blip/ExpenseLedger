@@ -51,6 +51,7 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
                 $COL_CATEGORY TEXT NOT NULL,
                 $COL_AMOUNT TEXT NOT NULL,
                 $COL_NOTE TEXT NOT NULL DEFAULT '',
+                $COL_RECEIPT_PATH TEXT NOT NULL DEFAULT '',
                 $COL_TIMESTAMP INTEGER NOT NULL,
                 FOREIGN KEY ($COL_USER_ID) REFERENCES $TABLE_USER_PROFILES($COL_PROFILE_ID)
             )
@@ -94,6 +95,9 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
             addColumnIfMissing(db, TABLE_PERSON_TRANSACTIONS, COL_PERSON_IS_SETTLED, "INTEGER NOT NULL DEFAULT 0")
             addColumnIfMissing(db, TABLE_PERSON_TRANSACTIONS, COL_PERSON_SETTLED_AT, "INTEGER NOT NULL DEFAULT 0")
             migrateExistingPersonNamesToRegistry(db)
+        }
+        if (oldVersion < 6) {
+            addColumnIfMissing(db, TABLE_LEDGER_ENTRIES, COL_RECEIPT_PATH, "TEXT NOT NULL DEFAULT ''")
         }
     }
 
@@ -237,7 +241,7 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
 
     companion object {
         const val DATABASE_NAME = "expense_ledger.db"
-        const val DATABASE_VERSION = 5
+        const val DATABASE_VERSION = 6
 
         const val TABLE_USER_PROFILES = "user_profiles"
         const val COL_PROFILE_ID = "id"
@@ -258,6 +262,7 @@ class LedgerDatabaseHelper(context: Context) : SQLiteOpenHelper(
         const val COL_CATEGORY = "category"
         const val COL_AMOUNT = "amount"
         const val COL_NOTE = "note"
+        const val COL_RECEIPT_PATH = "receipt_path"
         const val COL_TIMESTAMP = "timestamp"
 
         const val TABLE_SYNCED_QUOTES = "synced_quotes"

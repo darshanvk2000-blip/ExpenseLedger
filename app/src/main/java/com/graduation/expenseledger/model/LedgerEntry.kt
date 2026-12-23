@@ -27,6 +27,7 @@ data class LedgerEntry(
     val category: String,
     val amount: BigDecimal,
     val note: String = "",
+    val receiptPath: String = "",
     val timestampMillis: Long = System.currentTimeMillis()
 )
 

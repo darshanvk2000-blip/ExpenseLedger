@@ -270,4 +270,59 @@ class AmountFormatterAndSummaryTest {
         assertFalse(com.graduation.expenseledger.util.TwoStepVerificationDialog.isCodeValid(code, "000000"))
         assertFalse(com.graduation.expenseledger.util.TwoStepVerificationDialog.isCodeValid(code, "123"))
     }
+
+    @Test
+    fun billParserExtractsTitleCategoryAndTotalFromExpenseBills() {
+        val restaurantBill = """
+            TAX INVOICE
+            Aroma Coffee House
+            Phone: 9876543210
+            GSTIN: 29ABCDE1234F1Z5
+            Cappuccino       250.00
+            Sandwich         900.00
+            Sub Total       1150.00
+            CGST 4%           47.75
+            SGST 4%           47.75
+            Grand Total: ₹1,245.50
+        """.trimIndent()
+
+        val parsedFood = com.graduation.expenseledger.util.BillParser.parse(
+            restaurantBill,
+            com.graduation.expenseledger.model.LedgerType.EXPENSE
+        )
+        assertEquals("Aroma Coffee House", parsedFood.title)
+        assertEquals("Food", parsedFood.category)
+        assertEquals(BigDecimal("1245.50"), parsedFood.amount)
+
+        val electricityBill = """
+            BESCOM Electricity Utility
+            Bill No: 8829104
+            Amount Payable
+            Rs. 3,450
+        """.trimIndent()
+        val parsedUtil = com.graduation.expenseledger.util.BillParser.parse(
+            electricityBill,
+            com.graduation.expenseledger.model.LedgerType.EXPENSE
+        )
+        assertEquals("Utilities", parsedUtil.category)
+        assertEquals(BigDecimal("3450.00"), parsedUtil.amount)
+    }
+
+    @Test
+    fun billParserExtractsRevenueInvoiceDetails() {
+        val freelanceInvoice = """
+            INVOICE
+            Acme Consulting Client
+            Project Fee Retainer
+            Invoice Total $25,000.00
+        """.trimIndent()
+
+        val parsed = com.graduation.expenseledger.util.BillParser.parse(
+            freelanceInvoice,
+            com.graduation.expenseledger.model.LedgerType.REVENUE
+        )
+        assertEquals("Acme Consulting Client", parsed.title)
+        assertEquals("Freelance", parsed.category)
+        assertEquals(BigDecimal("25000.00"), parsed.amount)
+    }
 }

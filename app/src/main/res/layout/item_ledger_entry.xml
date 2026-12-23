@@ -65,11 +65,23 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
+        <ImageView
+            android:id="@+id/ivReceiptThumb"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginStart="8dp"
+            android:background="?attr/appSurfaceBackground"
+            android:clickable="true"
+            android:contentDescription="@string/bill_preview_title"
+            android:focusable="true"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+
         <ImageButton
             android:id="@+id/btnDelete"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="4dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/action_delete"
             android:src="@drawable/ic_delete" />

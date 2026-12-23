@@ -69,4 +69,8 @@
     <string name="action_choose_photo">Photo</string>
     <string name="action_remove_photo">Remove</string>
     <string name="photo_load_error">Could not load image</string>
+
+    <string name="action_scan_bill">Scan Bill</string>
+    <string name="bill_preview_title">Bill Receipt</string>
+    <string name="camera_unavailable">Camera is not available on this device</string>
 </resources>

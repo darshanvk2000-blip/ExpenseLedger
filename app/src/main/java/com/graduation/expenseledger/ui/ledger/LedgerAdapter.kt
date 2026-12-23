@@ -11,12 +11,14 @@ import com.graduation.expenseledger.databinding.ItemLedgerEntryBinding
 import com.graduation.expenseledger.model.LedgerEntry
 import com.graduation.expenseledger.model.LedgerType
 import com.graduation.expenseledger.util.AmountFormatter
+import com.graduation.expenseledger.util.BillStorage
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class LedgerAdapter(
     private val onItemClick: (LedgerEntry) -> Unit,
+    private val onReceiptClick: (LedgerEntry) -> Unit,
     private val onDeleteClick: (LedgerEntry) -> Unit
 ) : RecyclerView.Adapter<LedgerAdapter.EntryViewHolder>() {
 
@@ -70,6 +72,16 @@ class LedgerAdapter(
             binding.tvEntryAmount.setTextColor(
                 ContextCompat.getColor(binding.root.context, colorRes)
             )
+
+            val thumbBitmap = BillStorage.loadScaledBitmap(entry.receiptPath, 120)
+            if (thumbBitmap != null) {
+                binding.ivReceiptThumb.visibility = View.VISIBLE
+                binding.ivReceiptThumb.setImageBitmap(thumbBitmap)
+                binding.ivReceiptThumb.setOnClickListener { onReceiptClick(entry) }
+            } else {
+                binding.ivReceiptThumb.visibility = View.GONE
+                binding.ivReceiptThumb.setImageDrawable(null)
+            }
 
             binding.root.setOnClickListener { onItemClick(entry) }
             binding.btnDelete.setOnClickListener { onDeleteClick(entry) }
