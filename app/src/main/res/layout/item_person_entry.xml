@@ -65,20 +65,24 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- One-tap Settle button (only applicable to active People entries) -->
+        <!-- Compact one-tap Settle button (only applicable to active People entries) -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSettlePerson"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
-            android:layout_marginStart="8dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="6dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minWidth="0dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
+            android:minHeight="0dp"
+            android:paddingStart="8dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="0dp"
             android:text="@string/action_settle"
-            android:textSize="12sp" />
+            android:textSize="11sp"
+            app:cornerRadius="8dp" />
 
         <TextView
             android:id="@+id/tvSettledBadge"

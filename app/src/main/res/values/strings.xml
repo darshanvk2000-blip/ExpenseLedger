@@ -52,6 +52,7 @@
     <string name="action_delete">Delete</string>
     <string name="confirm_delete_title">Delete Entry</string>
     <string name="confirm_delete_message">Remove this entry permanently?</string>
+    <string name="confirm_settle_title">Settle Entry</string>
 
     <string name="profile_title">Profile</string>
     <string name="hint_profile_name">Display Name</string>

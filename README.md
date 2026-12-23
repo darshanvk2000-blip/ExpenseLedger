@@ -22,7 +22,7 @@ A minimal, modular Android application built in **Kotlin** with **Material 3** a
 
 ## Pre-Built APK
 
-- `dist/ExpenseLedger-v1.4.0.apk` (Android 7.0 / API 24+)
+- `dist/ExpenseLedger-v1.4.1.apk` (Android 7.0 / API 24+)
 
 ---
 

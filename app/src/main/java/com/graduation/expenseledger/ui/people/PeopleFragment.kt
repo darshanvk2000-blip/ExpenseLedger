@@ -356,8 +356,23 @@ class PeopleFragment : Fragment() {
     }
 
     private fun settleEntry(entry: PersonLedgerEntry) {
-        repository.settlePersonEntry(entry.id)
-        refreshData()
+        val currency = repository.getActiveProfile().currencySymbol
+        val formattedAmount = AmountFormatter.formatAmount(entry.amount, currency)
+        val message = if (entry.direction == PersonDirection.TO_GIVE) {
+            "Mark $formattedAmount to give to ${entry.personName} as settled?"
+        } else {
+            "Mark $formattedAmount received from ${entry.personName} as settled?"
+        }
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.confirm_settle_title)
+            .setMessage(message)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_settle) { _, _ ->
+                repository.settlePersonEntry(entry.id)
+                refreshData()
+            }
+            .show()
     }
 
     private fun confirmDelete(entry: PersonLedgerEntry) {
