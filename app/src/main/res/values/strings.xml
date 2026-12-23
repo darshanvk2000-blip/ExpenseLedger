@@ -43,11 +43,4 @@
     <string name="action_choose_photo">Choose Photo</string>
     <string name="action_remove_photo">Remove</string>
     <string name="photo_load_error">Could not load the selected image.</string>
-
-    <string name="quote_dialog_title">Daily Motivation</string>
-    <string name="action_next_quote">Next Quote</string>
-    <string name="action_sync_online">Fetch Online</string>
-    <string name="quote_syncing">Downloading fresh quote from internet…</string>
-    <string name="quote_sync_failed">Offline mode: showing quote from 100,000 packaged archive.</string>
-    <string name="quote_sync_success">Downloaded fresh quotes from the internet.</string>
 </resources>

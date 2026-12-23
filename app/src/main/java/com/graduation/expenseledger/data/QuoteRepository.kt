@@ -85,14 +85,20 @@ class QuoteRepository(context: Context) {
     }
 
     /**
-     * Picks a random quote in a few milliseconds by reading only a single compressed shard
-     * (1,000 quotes) out of the 100,000 packaged quotes, or a synced internet quote.
+     * Picks a random quote silently in milliseconds by reading a single compressed shard
+     * out of the 100,000 packaged quotes or the locally cached internet quotes, avoiding
+     * repeating [excludeText].
      */
-    fun getRandomQuote(): Quote {
+    fun getRandomQuote(excludeText: String? = null): Quote {
         val syncedCount = getSyncedQuoteCount()
-        // Mix in synced live quotes occasionally (15% chance when present)
-        if (syncedCount > 0 && Random.nextInt(100) < 15) {
-            getRandomSyncedQuote()?.let { return it }
+        if (syncedCount > 0 && Random.nextInt(100) < 35) {
+            getRandomSyncedQuote(excludeText)?.let { return it }
+        }
+        repeat(3) {
+            val candidate = getRandomBundledQuote()
+            if (candidate != null && candidate.text != excludeText) {
+                return candidate
+            }
         }
         return getRandomBundledQuote() ?: FALLBACK_QUOTE
     }
@@ -121,11 +127,11 @@ class QuoteRepository(context: Context) {
     }
 
     /**
-     * Downloads fresh random motivational quotes from the internet and saves them locally
-     * in SQLite so the user's quote library keeps growing alongside the 100,000 packaged quotes.
-     * Must be called off the main thread.
+     * Silently downloads fresh random motivational quotes from the internet on a background thread
+     * and stores them in SQLite alongside the 100,000 packaged quotes.
+     * Returns a freshly downloaded quote (preferring one different from [excludeText]) or null if offline.
      */
-    fun syncLiveQuotesFromInternet(): Quote? {
+    fun syncLiveQuotesFromInternet(excludeText: String? = null): Quote? {
         val fetched = fetchFromDummyJson() ?: fetchFromZenQuotes() ?: return null
         if (fetched.isEmpty()) return null
 
@@ -144,7 +150,7 @@ class QuoteRepository(context: Context) {
                 android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE
             )
         }
-        return fetched.first()
+        return fetched.firstOrNull { it.text != excludeText } ?: fetched.first()
     }
 
     private fun fetchFromDummyJson(): List<Quote>? {
@@ -152,8 +158,8 @@ class QuoteRepository(context: Context) {
             val url = URL("https://dummyjson.com/quotes/random/10")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 6000
-                readTimeout = 6000
+                connectTimeout = 2000
+                readTimeout = 2000
                 setRequestProperty("Accept", "application/json")
             }
             if (conn.responseCode != HttpURLConnection.HTTP_OK) {
@@ -184,8 +190,8 @@ class QuoteRepository(context: Context) {
             val url = URL("https://zenquotes.io/api/random")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 6000
-                readTimeout = 6000
+                connectTimeout = 2000
+                readTimeout = 2000
                 setRequestProperty("Accept", "application/json")
             }
             if (conn.responseCode != HttpURLConnection.HTTP_OK) {
@@ -218,13 +224,23 @@ class QuoteRepository(context: Context) {
         }
     }
 
-    private fun getRandomSyncedQuote(): Quote? {
+    private fun getRandomSyncedQuote(excludeText: String? = null): Quote? {
         val db = dbHelper.readableDatabase
-        db.rawQuery(
-            "SELECT ${LedgerDatabaseHelper.COL_QUOTE_TEXT}, ${LedgerDatabaseHelper.COL_QUOTE_AUTHOR} " +
-                "FROM ${LedgerDatabaseHelper.TABLE_SYNCED_QUOTES} ORDER BY RANDOM() LIMIT 1",
-            null
-        ).use { c ->
+        val cursor = if (!excludeText.isNullOrBlank()) {
+            db.rawQuery(
+                "SELECT ${LedgerDatabaseHelper.COL_QUOTE_TEXT}, ${LedgerDatabaseHelper.COL_QUOTE_AUTHOR} " +
+                    "FROM ${LedgerDatabaseHelper.TABLE_SYNCED_QUOTES} " +
+                    "WHERE ${LedgerDatabaseHelper.COL_QUOTE_TEXT} != ? ORDER BY RANDOM() LIMIT 1",
+                arrayOf(excludeText)
+            )
+        } else {
+            db.rawQuery(
+                "SELECT ${LedgerDatabaseHelper.COL_QUOTE_TEXT}, ${LedgerDatabaseHelper.COL_QUOTE_AUTHOR} " +
+                    "FROM ${LedgerDatabaseHelper.TABLE_SYNCED_QUOTES} ORDER BY RANDOM() LIMIT 1",
+                null
+            )
+        }
+        cursor.use { c ->
             if (c.moveToFirst()) {
                 return Quote(
                     text = c.getString(0),

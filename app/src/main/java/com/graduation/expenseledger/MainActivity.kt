@@ -15,7 +15,6 @@ import com.graduation.expenseledger.model.Quote
 import com.graduation.expenseledger.ui.chart.SummaryFragment
 import com.graduation.expenseledger.ui.ledger.LedgerFragment
 import com.graduation.expenseledger.ui.profile.ProfileDialogHelper
-import com.graduation.expenseledger.ui.quote.QuoteDialogHelper
 import com.graduation.expenseledger.util.AvatarStorage
 import com.graduation.expenseledger.util.ThemeManager
 import java.util.concurrent.ExecutorService
@@ -30,8 +29,7 @@ class MainActivity : AppCompatActivity() {
 
     private var selectedTabId: Int = R.id.nav_expenses
     private var pendingImageCallback: ((Uri?) -> Unit)? = null
-    private var currentQuote: Quote = QuoteRepository.FALLBACK_QUOTE
-    private var hasSyncedLiveOnce: Boolean = false
+    private var currentQuote: Quote? = null
 
     private val pickImageLauncher = registerForActivityResult(
         ActivityResultContracts.GetContent()
@@ -63,26 +61,21 @@ class MainActivity : AppCompatActivity() {
             updateSectionTitle(selectedTabId)
         }
         binding.bottomNavigation.selectedItemId = selectedTabId
-
-        // Show an immediate quote while loading a random quote from the 100k metadata archive
-        renderCurrentQuote()
     }
 
     override fun onStart() {
         super.onStart()
-        // Refresh with a random motivational quote whenever the user accesses the app
-        loadRandomQuoteAsync()
-        if (!hasSyncedLiveOnce) {
-            hasSyncedLiveOnce = true
-            quoteExecutor.execute {
-                quoteRepository.syncLiveQuotesFromInternet()
-            }
-        }
+        // Silently refresh the quote in the background every time the user accesses the app:
+        // 1) Immediately show a fresh random quote from the 100k metadata archive / cached store.
+        // 2) Quietly download fresh quotes from the internet in the background and display one
+        //    if available — with zero refresh buttons, dialogs, or notifications exposed to the user.
+        refreshQuoteSilentlyInBackground()
     }
 
     private fun setupTopHeader() {
         updateTopRightPanelUi()
 
+        // Only the profile row is interactive; the quote view is strictly read-only.
         binding.layoutTopRightProfile.setOnClickListener {
             ProfileDialogHelper.show(
                 context = this,
@@ -98,20 +91,6 @@ class MainActivity : AppCompatActivity() {
                         updateTopRightPanelUi()
                         refreshActiveFragment()
                     }
-                }
-            )
-        }
-
-        binding.tvTopRightQuote.setOnClickListener {
-            QuoteDialogHelper.show(
-                context = this,
-                currentQuote = currentQuote,
-                quoteRepository = quoteRepository,
-                executor = quoteExecutor,
-                runOnUiThread = { runnable -> runOnUiThread(runnable) },
-                onQuoteChanged = { updated ->
-                    currentQuote = updated
-                    renderCurrentQuote()
                 }
             )
         }
@@ -185,20 +164,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun loadRandomQuoteAsync() {
+    private fun refreshQuoteSilentlyInBackground() {
+        val previousText = currentQuote?.text
         quoteExecutor.execute {
-            val quote = quoteRepository.getRandomQuote()
+            // Silently download a fresh quote from the internet first; if offline or unavailable,
+            // seamlessly pick a random quote from the 100,000 packaged metadata archive / local cache.
+            val selectedQuote = quoteRepository.syncLiveQuotesFromInternet(excludeText = previousText)
+                ?: quoteRepository.getRandomQuote(excludeText = previousText)
+
             runOnUiThread {
                 if (!isFinishing && !isDestroyed) {
-                    currentQuote = quote
-                    renderCurrentQuote()
+                    currentQuote = selectedQuote
+                    binding.tvTopRightQuote.text = selectedQuote.formattedCompact()
                 }
             }
         }
-    }
-
-    private fun renderCurrentQuote() {
-        binding.tvTopRightQuote.text = currentQuote.formattedCompact()
     }
 
     private fun refreshActiveFragment() {
